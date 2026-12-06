@@ -1,0 +1,87 @@
+# Architecture
+
+## Principles
+
+1. **Never present an assumption as a fact.** Only items with an exact, verified quotation can be Confirmed.
+2. **The verifier is the authority.** Rules, AI output and client round-trips are all untrusted until `verifier.py` passes them.
+3. **Works without anything**: no database, no account, no API key, no network.
+4. **Stateless server.** The browser keeps the session; the server receives what it needs on each call and stores nothing.
+
+## Data flow
+
+```
+paste ─► api.analyze ─► service.analyze
+                          ├─ engine.extract_items(text)           Confirmed + Unclear (exact spans)
+                          ├─ engine.detect_missing(items, types)  Missing (taxonomy, applicability)
+                          ├─ [optional] ai.propose_items(text)    masked text → candidates (unverified)
+                          ├─ verifier.verify_items(text, items)   exact substring, offsets, support
+                          ├─ tension.detect_tensions + verify_tensions
+                          ├─ questions.build_questions
+                          └─ brief.generate_brief / generate_checklist   (verified Confirmed only)
+reply ─► api.answer ─► answerback.apply_reply
+                          ├─ verifier.verify_items(all docs, client-sent items)   (never trusts the round trip)
+                          ├─ engine.extract_items(reply) + verifier against the reply text
+                          ├─ match by taxonomy category; one reply item resolves at most one open decision
+                          └─ returns changes (change-log rows), brief operations, new questions/tensions
+export ─► api.export ─► brief.render_export (Markdown / text), after sanitising the client-supplied brief
+```
+
+## Data model (item)
+
+```
+{ id, label: confirmed|unclear|missing, category (taxonomy id), kind, text,
+  quote, start, end, doc ("request" | "reply-N"),        # null for Missing
+  verified, verification: {status, reason}, source: rules|ai|answer,
+  priority, explanation, why_it_matters, question,        # Unclear / Missing
+  value (parsed date/number/budget), occurrences, other_spans }
+```
+
+`start`/`end` are offsets into the **original, unmodified** document text (`text[start:end] == quote`).
+
+## Modules
+
+- **taxonomy.py** – 15 decisions as plain data: priority, `applies_to`, per-type priority and question variants. `validate_taxonomy`
+  makes it testable/configurable.
+- **lexicon.py** – regex families of vague phrases → category, priority, explanation, why, question.
+- **preprocess.py** – whitespace normalisation with an offset map, sentence splitting that preserves original offsets,
+  e-mail/phone detection, masking with a reversible offset mapping (`map_masked_range`), clause-end finder.
+- **extract.py** – date/duration parsing (ambiguous numeric dates are flagged, never guessed), numbers, quantities, budgets.
+- **engine.py** – extraction passes and de-duplication (generic clauses dropped when a specific item exists; overlapping
+  same-category spans keep the longer; identical quotes merged with `occurrences`), Missing detection with applicability.
+- **verifier.py** – see below.
+- **tension.py** – item-based signals (urgent / complex / simple / low-budget) and explicit opposing pairs; evidence is always a
+  verified span; two kinds: `potential_tension` and `contradiction`.
+- **questions.py** – one question per taxonomy category (highest priority wins, all covered items listed), ranked by priority and
+  taxonomy order, capped at 8 with the overflow returned separately.
+- **brief.py** – brief sections, checklist, sanitising of client-supplied export payloads, Markdown/text rendering.
+- **answerback.py** – see below. **ai.py** – optional model proposals. **service.py** – orchestration and mode selection.
+- **api.py** – the only place that validates requests. Flask and the Node bridge both call `api.handle`.
+
+## Verifier rules
+
+For every Confirmed/Unclear item: quote must be an exact substring of its source document; stored offsets must point at it; the
+claim text must be supported by the quote (all numbers present, ≥ 60 % of content words present, plus `must_contain`). Outcomes:
+verified · Confirmed→Unclear (offsets wrong or claim unsupported; quote itself still exact) · discarded (quote absent or malformed).
+Missing items must carry no quote. Nothing is ever promoted. In hybrid mode any failure of an AI item discards **all** AI items
+and the rules-only result is shown with a warning.
+
+## Analysis modes
+
+`rules` (default) · `hybrid` (AI proposals all passed verification) · `rules_fallback` (AI requested but unavailable, failed
+validation, or failed verification). The mode and a note are returned with every analysis and displayed in the UI.
+
+## Frontend
+
+Vanilla ES modules in `public/js`: `dom.js` (element builder — text nodes only, never HTML; icons; copy/download), `api.js`,
+`state.js` (in-memory session, undo/redo snapshots), `source.js` (segment-based highlighter + evidence inspector),
+`views.js` (analysis, tensions, questions), `brief.js` (brief, checklist, export), `reply.js` (answer-back, change log),
+`main.js` (boot, tabs, flow). Rendering is “rebuild the active panel”; text inputs update state without re-rendering.
+
+## Preview host (why a Next.js folder exists)
+
+The platform that hosts the live preview only starts a Next.js server. To keep the product in Python as specified, the Next
+side is a **thin bridge**: `next.config.ts` serves `public/index.html` at `/` and adds security headers;
+`src/app/api/{analyze,answer,export,config,samples}/route.js` (plain JavaScript) pass the HTTP request to
+`python3 -m briefready.bridge` (stdin/stdout JSON), which calls the very same `api.handle`. `/api/health` is the starter’s
+route. Outside the preview, deploy `app.py` with Flask/gunicorn and ignore `src/`, `next.config.ts` and the Postgres starter files.
+The bridge never reads, logs or stores bodies. Its per-process AI rate limit is a small JS counter.

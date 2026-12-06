@@ -1,0 +1,231 @@
+"""Framework-neutral JSON API.
+
+``handle`` takes plain values and returns ``(status, payload, headers)``. Flask
+(``app.py``) and the Node bridge used by the preview host (``bridge.py``) both
+call it, so validation, CSRF checks and rate limiting live in exactly one place.
+
+Request bodies are never logged or stored.
+"""
+import json
+import os
+import re
+import threading
+import time
+from urllib.parse import urlparse
+
+from . import MAX_BODY_BYTES, MAX_CHARS, __version__
+from . import ai as ai_mod
+from . import answerback, brief as brief_mod, service, taxonomy
+from .samples import SAMPLES
+
+SECURITY_HEADERS = {
+    "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
+                               "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+}
+CSRF_HEADER = "x-briefready"
+
+
+class RateLimiter:
+    """Small in-memory sliding-window limiter (per client address)."""
+
+    def __init__(self, limit, window=60.0):
+        self.limit, self.window, self.hits, self.lock = limit, window, {}, threading.Lock()
+
+    def allow(self, key, now=None):
+        now = time.monotonic() if now is None else now
+        with self.lock:
+            recent = [t for t in self.hits.get(key, []) if now - t < self.window]
+            if len(recent) >= self.limit:
+                self.hits[key] = recent
+                return False
+            recent.append(now)
+            self.hits[key] = recent
+            return True
+
+
+AI_LIMITER = RateLimiter(int(os.environ.get("RATE_LIMIT_AI_PER_MINUTE", "6")))
+API_LIMITER = RateLimiter(int(os.environ.get("RATE_LIMIT_API_PER_MINUTE", "120")))
+
+
+class ApiError(Exception):
+    def __init__(self, status, message):
+        super().__init__(message)
+        self.status, self.message = status, message
+
+
+def allowed_origins():
+    return [o.strip().rstrip("/") for o in os.environ.get("CORS_ALLOWED_ORIGINS", "").split(",") if o.strip()]
+
+
+def cors_headers(headers):
+    origin = (headers.get("origin") or "").rstrip("/")
+    return {"Access-Control-Allow-Origin": origin, "Vary": "Origin", "Access-Control-Allow-Headers": "content-type, x-briefready",
+            "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Max-Age": "600"} if origin and origin in allowed_origins() else {}
+
+
+def _check_origin(headers):
+    """Reject cross-site browser requests (CSRF). Same-origin and non-browser clients pass."""
+    origin = headers.get("origin")
+    if not origin:
+        return
+    host = (headers.get("host") or "").lower()
+    try:
+        netloc = urlparse(origin).netloc.lower()
+    except ValueError:
+        raise ApiError(403, "Invalid Origin header.")
+    if netloc != host and origin.rstrip("/") not in allowed_origins():
+        raise ApiError(403, "Cross-origin requests are not allowed.")
+
+
+def _text(data, key, required=True):
+    value = data.get(key)
+    if value is None and not required:
+        return None
+    if not isinstance(value, str):
+        raise ApiError(400, "'%s' must be a string." % key)
+    if "\x00" in value:
+        raise ApiError(400, "'%s' contains invalid characters." % key)
+    if required and not value.strip():
+        raise ApiError(400, "Please paste some text first. The request is empty.")
+    if len(value) > MAX_CHARS:
+        raise ApiError(413, "'%s' is too long (%d characters; the limit is %d)." % (key, len(value), MAX_CHARS))
+    return value
+
+
+_ITEM_KEYS = {"id", "label", "category", "kind", "text", "quote", "start", "end", "doc", "source", "verified", "priority",
+              "explanation", "why_it_matters", "question", "value", "project_type", "vague_id", "history", "occurrences",
+              "must_contain", "decision_id", "verification", "category_label", "other_spans"}
+_ID_RE = re.compile(r"^[cum]\d{1,4}$")
+_DOC_RE = re.compile(r"^(?:request|reply-\d{1,3})$")
+
+
+def _sanitize_items(raw):
+    if not isinstance(raw, list) or len(raw) > 300:
+        raise ApiError(400, "'analysis.items' must be a list of at most 300 items.")
+    cats = set(taxonomy.DECISION_BY_ID) | {"context"}
+    out = []
+    for it in raw:
+        if not isinstance(it, dict):
+            raise ApiError(400, "Invalid analysis item.")
+        clean = {k: v for k, v in it.items() if k in _ITEM_KEYS}
+        if not isinstance(clean.get("id"), str) or not _ID_RE.match(clean["id"]) or clean.get("category") not in cats:
+            raise ApiError(400, "Invalid analysis item id or category.")
+        for k in ("text", "quote", "explanation", "why_it_matters", "question"):
+            if clean.get(k) is not None and not isinstance(clean[k], str):
+                raise ApiError(400, "Invalid analysis item field '%s'." % k)
+            if isinstance(clean.get(k), str):
+                clean[k] = clean[k][:700]
+        if clean.get("doc") is not None and not (isinstance(clean["doc"], str) and _DOC_RE.match(clean["doc"])):
+            raise ApiError(400, "Invalid document id.")
+        if not isinstance(clean.get("kind"), str):
+            clean["kind"] = "unknown"
+        clean["kind"] = clean["kind"][:20]
+        clean["value"] = clean["value"] if isinstance(clean.get("value"), dict) else None
+        clean["must_contain"] = [s for s in clean.get("must_contain", []) if isinstance(s, str)][:5] if isinstance(clean.get("must_contain"), list) else []
+        clean["history"] = clean["history"][:20] if isinstance(clean.get("history"), list) else []
+        clean.setdefault("occurrences", 1)
+        out.append(clean)
+    return out
+
+
+def _json_body(body):
+    if len(body) > MAX_BODY_BYTES:
+        raise ApiError(413, "Request body is too large.")
+    try:
+        data = json.loads(body.decode("utf-8") if isinstance(body, bytes) else body)
+    except (ValueError, UnicodeDecodeError):
+        raise ApiError(400, "Request body must be valid JSON.")
+    if not isinstance(data, dict):
+        raise ApiError(400, "Request body must be a JSON object.")
+    return data
+
+
+def _analyze(data, client):
+    text = _text(data, "text")
+    use_ai = bool(data.get("use_ai"))
+    if use_ai and not AI_LIMITER.allow(client):
+        raise ApiError(429, "Too many AI requests. Please wait a minute and try again, or use rules-only mode.")
+    return service.analyze(text, use_ai=use_ai)
+
+
+def _answer(data):
+    reply = _text(data, "reply")
+    doc_id = data.get("doc_id")
+    if not isinstance(doc_id, str) or not re.match(r"^reply-\d{1,3}$", doc_id):
+        raise ApiError(400, "'doc_id' must look like 'reply-1'.")
+    docs_in = data.get("documents")
+    if not isinstance(docs_in, dict) or "request" not in docs_in or len(docs_in) > 20:
+        raise ApiError(400, "'documents' must include the original request.")
+    docs = {}
+    for k, v in docs_in.items():
+        if not _DOC_RE.match(str(k)) or not isinstance(v, str) or len(v) > MAX_CHARS:
+            raise ApiError(400, "Invalid document '%s'." % str(k)[:20])
+        docs[k] = v
+    if doc_id in docs:
+        raise ApiError(400, "That reply was already applied.")
+    analysis = data.get("analysis")
+    if not isinstance(analysis, dict):
+        raise ApiError(400, "'analysis' is required.")
+    types = [t for t in analysis.get("project_types", []) if isinstance(t, str)][:10] if isinstance(analysis.get("project_types"), list) else []
+    clean = {"items": _sanitize_items(analysis.get("items")), "project_types": types}
+    return answerback.apply_reply(docs, clean, doc_id, reply)
+
+
+def _export(data):
+    fmt = data.get("format")
+    if fmt not in ("md", "txt"):
+        raise ApiError(400, "'format' must be 'md' or 'txt'.")
+    section = data.get("section")
+    if section is not None and section not in brief_mod.SECTION_TITLES:
+        raise ApiError(400, "Unknown section.")
+    sections = brief_mod.sanitize_brief(data.get("brief"))
+    meta_in = data.get("meta") if isinstance(data.get("meta"), dict) else {}
+    meta = {"mode_label": str(meta_in.get("mode_label", ""))[:120], "verified_quotes": str(meta_in.get("verified_quotes", ""))[:30]}
+    filename, content = brief_mod.render_export(
+        sections, brief_mod.sanitize_checklist(data.get("checklist")), brief_mod.sanitize_questions(data.get("questions")),
+        meta, fmt, section)
+    return {"filename": filename, "content": content, "mime": "text/markdown" if fmt == "md" else "text/plain"}
+
+
+def handle(method, path, headers=None, body=b"", remote_addr="unknown"):
+    """Dispatch an API call. Returns ``(status, payload, extra_headers)``."""
+    headers = {k.lower(): v for k, v in (headers or {}).items()}
+    extra = cors_headers(headers)
+    extra["Cache-Control"] = "no-store"
+    path = path.rstrip("/") or "/"
+    try:
+        if method == "OPTIONS":
+            return 204, {}, extra
+        if method == "GET":
+            if path == "/api/health":
+                return 200, {"status": "ok", "version": __version__}, extra
+            if path == "/api/config":
+                return 200, {"ai_available": ai_mod.is_available(), "max_chars": MAX_CHARS, "version": __version__}, extra
+            if path == "/api/samples":
+                return 200, {"samples": SAMPLES}, extra
+            raise ApiError(404, "Not found.")
+        if method == "POST":
+            if path not in ("/api/analyze", "/api/answer", "/api/export"):
+                raise ApiError(404, "Not found.")
+            _check_origin(headers)
+            if headers.get(CSRF_HEADER) != "1":
+                raise ApiError(403, "Missing X-BriefReady header.")
+            if "application/json" not in (headers.get("content-type") or "").lower():
+                raise ApiError(415, "Content-Type must be application/json.")
+            if not API_LIMITER.allow(remote_addr):
+                raise ApiError(429, "Too many requests. Please slow down.")
+            data = _json_body(body)
+            if path == "/api/analyze":
+                return 200, _analyze(data, remote_addr), extra
+            if path == "/api/answer":
+                return 200, _answer(data), extra
+            return 200, _export(data), extra
+        raise ApiError(405, "Method not allowed.")
+    except ApiError as err:
+        return err.status, {"error": err.message}, extra
+    except Exception:  # never leak internals or request content
+        return 500, {"error": "Unexpected server error. Your text was not stored."}, extra

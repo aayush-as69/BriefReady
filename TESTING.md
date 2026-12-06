@@ -1,0 +1,47 @@
+# Testing
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest                    # everything that can run in this environment
+python -m pytest tests/e2e          # Playwright journey (skipped automatically if Chromium cannot launch)
+```
+
+## Suites
+
+| File | What it covers |
+|---|---|
+| `tests/test_core.py` | Whitespace/offsets, sentences, contact masking round-trip, **date parsing**, **number parsing**, quantities, **budget extraction**, **vague-term recognition**, **Confirmed / Unclear / Missing classification**, applicability, **duplicate detection**, negation, taxonomy validation |
+| `tests/test_workflow_units.py` | **Exact-substring verification**, offsets, paraphrase/fabrication rejection, demotion-never-promotion, **tension detection** (evidence can’t be invented), **question prioritisation**, **brief generation**, **export formatting**, **answer-back updates** (only answered decisions change, forged items re-verified) |
+| `tests/test_api_ai.py` | API validation, CSRF/Origin/Content-Type, size limits, XSS-as-data, no body logging, rate limiter, CORS, optional AI (no key, hybrid, fabricated quote, unsupported claim, malformed output, transport failure, masking, delimiter injection), static HTML accessibility audit |
+| `tests/test_golden_corpus.py` | **30-request golden corpus** (`tests/golden_corpus.json`) with per-request expectations plus invariants checked on every request |
+| `tests/e2e/test_workflow.py` | Real-browser journey: paste → analyse → verify → review → edit brief → questions → copy/export → client reply → change log; keyboard tab navigation; accessible names; mobile stacking |
+| `tests/e2e/jsdom_smoke.cjs` | The same journey against the real front-end code in jsdom (no browser needed) |
+
+## Critical acceptance checks
+
+| Requirement | Where verified |
+|---|---|
+| Zero fabricated facts in Confirmed | `test_invariants` (every Confirmed quote equals `text[start:end]`) on all 30 corpus requests |
+| 100 % of Confirmed items carry a verified quotation | same; `verified is True` asserted |
+| Failed verification never promotes | `test_wrong_offsets_demote…`, `test_ai_cannot_get_unsupported_claim_confirmed` |
+| Unanswered fields remain To be confirmed | `test_reply_updates_only_explicitly_answered_decisions`, `test_brief_only_contains_verified_quotes_and_tbc` |
+| Replies update only explicitly answered decisions | `test_one_answer_does_not_resolve_unrelated_decisions`, `test_unrelated_reply_changes_nothing` |
+| Tension detection never invents evidence | `test_invariants`, `test_verify_tensions_drops_invented_evidence` |
+| Exports preserve classification rules | `test_export_preserves_classification_and_tbc`, `test_export_labels_user_added…` |
+| Whole workflow works without an API key | all suites run with no key; `test_works_without_api_key_and_never_claims_ai` |
+
+## Results recorded when this version was built
+
+- `python -m pytest tests` (excluding browser tests): **165 passed**.
+- `tests/e2e/test_workflow.py`: **skipped in the build sandbox** — Chromium’s system libraries are not installed and root access
+  was unavailable (exit code 127 on launch). These tests have therefore **not been executed**; run them on a normal machine.
+- `tests/e2e/jsdom_smoke.cjs` (same journey, real front-end modules, live Flask API): **all checks passed**
+  (`cd /tmp && npm i jsdom`, start `python app.py`, then `NODE_PATH=/tmp/node_modules node tests/e2e/jsdom_smoke.cjs`).
+- Next.js host: `next typegen`, `tsc --noEmit` and `next build` pass; the preview health check passes.
+
+## Honest scope notes
+
+- The golden corpus is **synthetic**. It is a repeatable regression benchmark of designed behaviour, not evidence of real-world
+  accuracy. Measuring that requires real, consented client messages and human-labelled ground truth.
+- The live Anthropic API was not called; AI behaviour is tested with fake transports that return valid, fabricated and malformed output.
+- Colour contrast was chosen against WCAG AA ratios by design, but no automated contrast scanner (axe/Lighthouse) was run.

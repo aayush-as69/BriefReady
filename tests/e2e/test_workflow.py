@@ -1,0 +1,223 @@
+"""End-to-end test of the real user journey in a real browser (Playwright + Chromium).
+
+Paste -> Analyse -> Verify -> Review -> Edit brief -> Generate questions -> Copy/export
+-> Paste client response -> Update analysis -> Inspect change log.
+
+Run:  python -m playwright install chromium   (once)
+      python -m pytest tests/e2e -q
+"""
+import os
+import sys
+import threading
+
+import pytest
+
+pytest.importorskip("playwright.sync_api")
+from playwright.sync_api import expect, sync_playwright  # noqa: E402
+from werkzeug.serving import make_server  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, ROOT)
+os.environ.pop("ANTHROPIC_API_KEY", None)  # the whole journey must work without an API key
+
+from app import app as flask_app  # noqa: E402
+from briefready.samples import SAMPLES  # noqa: E402
+
+WEBSITE = next(s for s in SAMPLES if s["id"] == "website")
+
+
+@pytest.fixture(scope="module")
+def base_url():
+    server = make_server("127.0.0.1", 0, flask_app, threaded=True)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield "http://127.0.0.1:%d" % server.server_port
+    server.shutdown()
+
+
+@pytest.fixture(scope="module")
+def browser():
+    with sync_playwright() as p:
+        try:
+            b = p.chromium.launch()
+        except Exception as exc:  # browser not installed in this environment
+            pytest.skip("Chromium is not available: %s" % exc)
+        yield b
+        b.close()
+
+
+@pytest.fixture()
+def page(browser, base_url):
+    ctx = browser.new_context(accept_downloads=True, permissions=["clipboard-read", "clipboard-write"], viewport={"width": 1366, "height": 900})
+    pg = ctx.new_page()
+    pg.on("dialog", lambda d: d.accept())
+    errors = []
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+    pg.goto(base_url + "/app")
+    pg.expect_errors = errors
+    yield pg
+    assert not errors, errors
+    ctx.close()
+
+
+def analyse_sample(page):
+    page.select_option("#sample-select", "website")
+    expect(page.locator("#request-text")).to_have_value(WEBSITE["text"])
+    page.click("#btn-analyze")
+    expect(page.locator("#workspace")).to_be_visible()
+
+
+def test_input_validation_counter_and_clear(page):
+    page.click("#btn-analyze")
+    expect(page.locator("#input-error")).to_contain_text("empty")
+    page.fill("#request-text", "Hello")
+    expect(page.locator("#char-count")).to_have_text("5 / 5,000")
+    page.click("#btn-clear")
+    expect(page.locator("#request-text")).to_have_value("")
+
+
+def test_full_journey(page):
+    # PASTE + ANALYSE (without an API key) --------------------------------------------------
+    analyse_sample(page)
+    expect(page.locator("#mode-badge")).to_contain_text("Rules-only mode")
+    expect(page.locator("#verify-counter")).to_contain_text("quotes verified")
+    counter = page.locator("#verify-counter").inner_text()
+    done, total = counter.split(" ")[0].split("/")
+    assert done == total and int(total) > 0
+    expect(page.locator("#ai-option")).to_be_hidden()
+
+    # VERIFY / TRACE: clicking an item highlights its phrase in the untouched original ----------
+    original = page.locator("#source-text").inner_text()
+    assert "modern website for my bakery" in original.replace("[Unclear] ", "").replace("[Confirmed] ", "")
+    page.locator(".item", has_text="contact form").first.locator(".item-main").click()
+    selected = page.locator("#source-text mark.hl-selected")
+    expect(selected).to_have_text("contact form")
+    expect(page.locator("#inspector")).to_contain_text("Verified")
+    expect(page.locator("#inspector blockquote")).to_have_text("“contact form”")
+
+    # Unclear + Missing are visibly separate; Missing has no quote ------------------------------
+    page.click("button.chip:has-text('Missing')")
+    first_missing = page.locator(".item.missing").first
+    first_missing.locator(".item-main").click()
+    expect(page.locator("#inspector")).to_contain_text("To be confirmed — no supporting statement found.")
+    expect(page.locator("#source-text mark.hl-selected")).to_have_count(0)
+
+    # TENSIONS --------------------------------------------------------------------------------
+    expect(page.locator("#panel-tensions")).to_contain_text("No tensions were detected")
+
+    # BRIEF: edit, add, move, delete, undo -------------------------------------------------------
+    deliverables = page.locator("[data-bsec='deliverables']")
+    row = deliverables.locator(".b-item textarea").first
+    row.fill("website (edited by me)")
+    expect(deliverables.locator(".edited-tag")).to_be_visible()
+    page.locator("[data-bsec='features'] button:has-text('Add requirement')").click()
+    new_row = page.locator("[data-bsec='features'] .b-item.user textarea")
+    new_row.fill("Newsletter signup")
+    expect(page.locator("[data-bsec='features'] .b-item.user")).to_contain_text("User-added")
+    page.locator("[data-bsec='features'] .b-item.user .btn-delete").click()
+    expect(page.locator("[data-bsec='features'] .b-item.user")).to_have_count(0)
+    page.click("#btn-undo")
+    expect(page.locator("[data-bsec='features'] .b-item.user textarea")).to_have_value("Newsletter signup")
+    # fields without support say so explicitly
+    expect(page.locator("[data-bsec='budget'] .b-tbc")).to_contain_text("To be confirmed — no supporting statement found.")
+    page.locator("[data-bsec='budget'] .b-tbc").click()
+    expect(page.locator("#inspector")).to_contain_text("To be confirmed")
+    # clicking a client-stated brief entry highlights its phrase
+    page.locator("[data-bsec='features'] .b-item.confirmed textarea").first.click()
+    expect(page.locator("#source-text mark.hl-selected")).to_have_text("contact form")
+
+    # QUESTIONS: edit + copy ---------------------------------------------------------------------
+    qs = page.locator(".q-item textarea")
+    assert qs.count() <= 8 and qs.count() >= 3
+    qs.first.fill("My edited question?")
+    page.click("#copy-all-questions")
+    clip = page.evaluate("navigator.clipboard.readText()")
+    assert clip.startswith("1. My edited question?") and clip.count("\n") == qs.count() - 1
+
+    # EXPORT: copy + download -------------------------------------------------------------------
+    page.click("#btn-copy-brief")
+    expect(page.locator("#toast")).to_contain_text("Brief copied")
+    md = page.evaluate("navigator.clipboard.readText()")
+    assert "# Project Brief" in md and "To be confirmed" in md and "website (edited by me)" in md and "Newsletter signup" in md
+    assert "User-added" in md and "Source: “contact form”" in md
+    with page.expect_download() as dl:
+        page.click("#btn-download-md")
+    path = dl.value.path()
+    assert dl.value.suggested_filename.endswith(".md")
+    assert "## 3. Confirmed deliverables" in open(path, encoding="utf-8").read()
+    with page.expect_download() as dl:
+        page.click("#btn-download-txt")
+    assert dl.value.suggested_filename.endswith(".txt")
+
+    # CHECKLIST ----------------------------------------------------------------------------------
+    expect(page.locator("#check-progress")).to_have_text("0 of 1 complete")
+    page.locator(".k-item input[type=checkbox]").first.check()
+    expect(page.locator("#check-progress")).to_have_text("1 of 1 complete")
+
+    # ANSWER-BACK ---------------------------------------------------------------------------------
+    page.click("#btn-sample-reply")
+    page.click("#btn-apply-reply"); page.click("#btn-confirm-reply")
+    expect(page.locator("#changes-list")).to_be_visible()
+    changes = page.locator("#changes-list .change")
+    assert changes.count() >= 3
+    expect(page.locator("#panel-reply")).to_contain_text("5 pages")
+    expect(page.locator("#panel-reply")).to_contain_text("still unresolved")
+    # original request is preserved; reply is a separate, verified document
+    expect(page.locator(".doc-tab")).to_have_count(2)
+    page.locator(".doc-tab", has_text="Original request").click()
+    assert "modern website for my bakery" in page.locator("#source-text").inner_text()
+    page.locator("#changes-list .change button").first.click()
+    expect(page.locator("#source-title")).to_have_text("Client reply 1")
+    expect(page.locator("#source-text mark.hl-selected")).to_be_visible()
+
+    # CHANGE LOG ----------------------------------------------------------------------------------
+    rows = page.locator("#change-log tbody tr")
+    assert rows.count() >= 3
+    header = page.locator("#change-log thead").inner_text()
+    for col in ("Previous", "New", "Source quotation", "Reason"):
+        assert col in header
+    assert "Missing" in rows.first.inner_text() and "Confirmed" in rows.first.inner_text()
+
+    # Brief reflects the update; unanswered decisions stay TBC -----------------------------------
+    expect(page.locator("[data-bsec='budget']")).to_contain_text("$600")
+    expect(page.locator("[data-bsec='features'] .b-tbc, [data-bsec='features'] .b-item").first).to_be_visible()
+    expect(page.locator("[data-bsec='unresolved']")).to_contain_text("Missing")
+
+
+def test_keyboard_and_basic_accessibility(page):
+    analyse_sample(page)
+    # every button and form control has an accessible name
+    names = page.evaluate("""() => [...document.querySelectorAll('button, input, select, textarea')]
+        .filter(e => e.type !== 'hidden' && !e.closest('[hidden]'))
+        .map(e => (e.getAttribute('aria-label') || e.innerText || (e.labels && e.labels[0] && e.labels[0].innerText) || e.title || '').trim())""")
+    assert all(names), names
+    # every section is on the page and reachable from the header navigation
+    for sec in ("#sec-brief", "#sec-questions", "#sec-reply"):
+        expect(page.locator(sec)).to_be_visible()
+    # classification is exposed as text, not colour alone
+    assert page.locator(".item.confirmed .badge").first.inner_text().strip() == "Confirmed"
+    # focus is visible
+    page.focus("[data-nav='brief']")
+    outline = page.evaluate("getComputedStyle(document.activeElement).outlineStyle")
+    assert outline != "none"
+
+
+def test_mobile_layout_stacks_panels(browser, base_url):
+    ctx = browser.new_context(viewport={"width": 390, "height": 800})
+    pg = ctx.new_page()
+    pg.goto(base_url + "/app")
+    pg.select_option("#sample-select", "logo")
+    pg.click("#btn-analyze")
+    expect(pg.locator("#workspace")).to_be_visible()
+    src = pg.locator(".source-panel").bounding_box()
+    work = pg.locator(".register-panel").bounding_box()
+    assert work["y"] >= src["y"] + src["height"] - 1  # stacked, not side by side
+    assert pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
+    ctx.close()
+
+
+def test_new_analysis_resets_session(page):
+    analyse_sample(page)
+    page.click("#new-analysis")
+    expect(page.locator("#input-view")).to_be_visible()
+    expect(page.locator("#request-text")).to_have_value("")

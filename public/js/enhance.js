@@ -1,0 +1,216 @@
+// UX layer on top of the existing renderers. Idempotent: re-applied after every render.
+import { state, undo, redo } from "./state.js";
+import { h, copyText, toast } from "./dom.js";
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const KEY = "briefready-ui-collapsed";
+let prefs = {}; try { prefs = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch { prefs = {}; }
+const savePrefs = () => { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch { /* UI preference only */ } };
+const isOpen = (sec) => { const id = $("h3", sec).id; return id in prefs ? !prefs[id] : !($(".b-tbc", sec) || $$(".b-item", sec).length > 6); };
+const picked_ = 0, picked = new Set(), handled = new Map();
+let busy = false, lastAnalysis = null;
+const rerender = () => window.dispatchEvent(new Event("br:render"));
+
+const NAV = [["input-view", "Original request"], ["workspace", "Analysis"], ["sec-brief", "Project brief"], ["sec-questions", "Client questions"], ["sec-reply", "Client reply"]];
+let current = "input-view", bFilter = "all";
+const RANK = { critical: 0, high: 0, medium: 1, low: 2 }, PRIO = { critical: "high", high: "high", medium: "medium", low: "low" };
+const nice = (k) => { const x = (k || "").replace(/_/g, " "); return x.charAt(0).toUpperCase() + x.slice(1); };
+const topicOf = (q) => { if (!q.category) return "Added by you"; const it = state.analysis.items.find((i) => i.category === q.category); return it ? it.category_label : nice(q.category); };
+const go = (id) => { const t = document.getElementById(id); if (t && !t.hidden) { t.scrollIntoView({ behavior: "smooth", block: "start" }); document.body.classList.remove("menu-open"); } };
+const IMPACT = {
+  contradiction: "Both statements cannot be delivered together. Unresolved, expect rework, scope disputes or a failed acceptance check.",
+  potential: "Could cause a missed deadline or budget overrun if scope, time and cost are not aligned early.",
+};
+
+// ---------------------------------------------------------------- input
+function setupInput() {
+  const ta = $("#request-text"), card = $("#input-form");
+  const load = async (file) => {
+    if (!file) return;
+    if (!/\.(txt|md|text)$/i.test(file.name) && !(file.type || "").startsWith("text/")) return toast("Upload a .txt or .md file, or paste the text.", "error");
+    const max = state.config.max_chars || 5000, raw = await file.text();
+    ta.value = raw.slice(0, max);
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+    toast(raw.length > max ? `Loaded ${file.name} (trimmed to ${max} characters)` : `Loaded ${file.name}`);
+  };
+  const file = h("input", { type: "file", id: "file-input", accept: ".txt,.md,text/plain", hidden: true });
+  const up = h("button", { type: "button", class: "btn btn-secondary btn-sm", id: "btn-upload", onclick: () => file.click() }, "Upload .txt / .md");
+  file.addEventListener("change", () => load(file.files[0]));
+  $(".sample-row").append(up, file);
+  card.addEventListener("dragover", (e) => { e.preventDefault(); card.classList.add("dragging"); });
+  card.addEventListener("dragleave", () => card.classList.remove("dragging"));
+  card.addEventListener("drop", (e) => { e.preventDefault(); card.classList.remove("dragging"); load(e.dataTransfer.files[0]); });
+  const sel = $("#sample-select"), chips = h("div", { class: "example-chips", "aria-label": "Example prompts" });
+  const build = () => {
+    chips.replaceChildren(...$$("option", sel).filter((o) => o.value).slice(0, 5).map((o) =>
+      h("button", { type: "button", class: "chip", onclick: () => { sel.value = o.value; sel.dispatchEvent(new Event("change")); } }, o.textContent)));
+  };
+  new MutationObserver(build).observe(sel, { childList: true });
+  $(".sample-row").after(chips);
+}
+
+// ---------------------------------------------------------------- nav + header
+function setupNav() {
+  const nav = h("nav", { class: "side-nav", "aria-label": "Page sections" },
+    h("p", { class: "side-title" }, "Project"),
+    ...NAV.map(([id, label]) => h("button", { type: "button", dataset: { target: id }, onclick: () => go(id) }, label, h("span", { class: "side-count" }))));
+  document.body.append(nav);
+  document.body.classList.add("has-side");
+  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) mark(e.target.id); }), { rootMargin: "-25% 0px -65% 0px" });
+  NAV.forEach(([id]) => io.observe(document.getElementById(id)));
+  $(".topbar").prepend(h("button", { type: "button", class: "btn btn-secondary btn-menu", id: "btn-menu", "aria-label": "Toggle section menu", "aria-expanded": "false", onclick: (e) => { const o = document.body.classList.toggle("menu-open"); e.currentTarget.setAttribute("aria-expanded", String(o)); } }, "☰ Menu"));
+  $(".topbar").after(h("nav", { class: "stepper", id: "stepper", "aria-label": "Workflow progress" }));
+  const actions = $(".topbar-actions");
+  actions.prepend(h("span", { class: "project-chip", id: "project-chip", hidden: true }),
+    h("button", { type: "button", class: "btn btn-secondary", id: "btn-print", hidden: true, onclick: () => window.print() }, "Save as PDF"));
+}
+function mark(id) { current = id; paintStepper(); $$(".side-nav button").forEach((b) => b.setAttribute("aria-current", String(b.dataset.target === id))); }
+
+// ---------------------------------------------------------------- sync (runs after each render)
+function sync() {
+  const live = !$("#workspace").hidden;
+  document.body.classList.toggle("has-analysis", live);
+  $$(".side-nav button").forEach((b) => { const t = document.getElementById(b.dataset.target); b.disabled = !t || t.hidden || (live === false && b.dataset.target !== "input-view"); });
+  paintStepper();
+  const chip = $("#project-chip"), print = $("#btn-print");
+  chip.hidden = print.hidden = !live;
+  if (!live) return;
+  if (state.analysis !== lastAnalysis) { lastAnalysis = state.analysis; handled.clear(); picked.clear(); }
+  const a = state.analysis, dl = a.items.find((i) => i.label === "confirmed" && i.category === "deliverables");
+  chip.textContent = `${dl ? dl.quote : "Untitled project"} · Analysis ready`;
+  $$("button[aria-label]").forEach((b) => { if (!b.title) b.title = b.getAttribute("aria-label"); });
+  syncTensions(); syncBrief(); syncQuestions(); syncNext(); paintStepper();
+}
+
+function syncTensions() {
+  const list = state.analysis.tensions || [];
+  $$(".item.tension").forEach((li) => {
+    const t = list.find((x) => "tension:" + x.id === li.dataset.key);
+    if (!t) return;
+    const status = handled.get(t.id), high = t.type === "contradiction";
+    li.classList.toggle("is-handled", !!status);
+    const act = (label, cls, fn) => h("button", { type: "button", class: "btn btn-sm " + cls, onclick: fn }, label);
+    const set = (s) => () => { s ? handled.set(t.id, s) : handled.delete(t.id); rerender(); };
+    li.querySelector(".item-body").append(h("div", { class: "tension-meta" },
+      h("span", { class: "sev " + (high ? "high" : "med") }, `Severity: ${high ? "High" : "Medium"}`),
+      h("p", null, h("strong", null, "Potential impact: "), IMPACT[high ? "contradiction" : "potential"]),
+      h("div", { class: "tension-actions" }, status
+        ? [h("span", { class: "meta" }, status === "resolved" ? "✔ Marked resolved" : "Ignored"), act("Reopen", "btn-ghost", set(null))]
+        : [act("Resolve", "btn-primary", set("resolved")), act("Ignore", "btn-ghost", set("ignored"))])));
+  });
+  const open = list.filter((t) => !handled.has(t.id)).length;
+  const strong = $$("#stats-strip .stat")[3]; if (strong) { strong.querySelector("strong").textContent = String(open); strong.querySelector("small").textContent = open === list.length ? "Worth discussing" : `${list.length - open} handled`; }
+  $$(".side-nav button[data-target='workspace'] .side-count").forEach((s) => (s.textContent = list.length ? String(open) : ""));
+}
+
+function syncBrief() {
+  const secs = $$("#brief-body .b-section");
+  secs.forEach((sec) => {
+    const id = $("h3", sec).id, open = isOpen(sec), n = $$(".b-item", sec).length;
+    $("h3", sec).append(h("span", { class: "b-count" }, n ? String(n) : "to confirm"));
+    sec.classList.toggle("collapsed", !open);
+    const btn = h("button", { type: "button", class: "b-toggle", "aria-expanded": String(open), "aria-label": `Toggle ${$("h3", sec).textContent}`,
+      onclick: () => { prefs[id] = open; savePrefs(); rerender(); } }, open ? "▾" : "▸");
+    $(".b-head", sec).prepend(btn);
+  });
+  $$("#brief-body .b-item").forEach((r) => { const rep = r.classList.contains("reply"); r.classList.toggle("from-reply", rep); r.hidden = bFilter !== "all" && !(r.classList.contains(bFilter) || (bFilter === "confirmed" && rep)); });
+  secs.forEach((sec) => { const vis = $$(".b-item", sec).some((r) => !r.hidden) || (bFilter === "missing" && $(".b-tbc", sec)); sec.classList.toggle("f-empty", bFilter !== "all" && !vis); if ($(".b-tbc", sec)) $(".b-tbc", sec).hidden = bFilter !== "all" && bFilter !== "missing"; });
+  const done = secs.filter((s) => !$(".b-tbc", s)).length, pct = secs.length ? Math.round((done / secs.length) * 100) : 0;
+  let card = $("#brief-progress");
+  if (!card) { card = h("div", { id: "brief-progress", class: "brief-progress" }); $("#brief-body").before(card); }
+  const all = secs.length && secs.every((s) => s.classList.contains("collapsed"));
+  card.replaceChildren(
+    h("div", { class: "bp-top" }, h("strong", null, `${pct}% complete`), h("span", { class: "meta" }, `${done} of ${secs.length} sections have client-backed content · ${secs.length - done} still to be confirmed`),
+      h("button", { type: "button", class: "btn btn-ghost btn-sm", onclick: () => { secs.forEach((s) => { prefs[$("h3", s).id] = !all; }); savePrefs(); rerender(); } }, all ? "Expand all" : "Collapse all")),
+    h("div", { class: "chips filters", role: "group", "aria-label": "Filter brief by status" }, [["all", "All"], ["confirmed", "Confirmed"], ["unclear", "Unclear"], ["missing", "Missing"], ["user", "Added by you"]].map(([k, t]) => h("button", { type: "button", class: "chip", "aria-pressed": String(bFilter === k), onclick: () => { bFilter = k; rerender(); } }, t))),
+    h("div", { class: "bp-bar", role: "progressbar", "aria-valuenow": String(pct), "aria-valuemin": "0", "aria-valuemax": "100" }, h("span")));
+  $("span", $(".bp-bar", card)).style.width = pct + "%";
+  if (secs.length && bFilter !== "all" && secs.every((s) => s.classList.contains("f-empty"))) card.append(h("p", { class: "empty" }, "No requirements have this status yet."));
+}
+
+const qText = (qs) => { const g = new Map(); qs.forEach((q) => { const t = topicOf(q); g.set(t, [...(g.get(t) || []), q]); }); let n = 0; return [...g].map(([t, l]) => `${t}\n${l.map((q) => `${++n}. ${q.text.trim()}`).join("\n")}`).join("\n\n"); };
+function chosen() {
+  const open = state.questions.filter((q) => q.text.trim() && !q.answered), sel = open.filter((q) => picked.has(q.id));
+  return sel.length ? sel : open;
+}
+function syncQuestions() {
+  const items = $$("#questions-body .q-item");
+  items.forEach((li, i) => {
+    const q = state.questions[i]; if (!q) return;
+    li.dataset.qid = q.id; li.dataset.prio = PRIO[q.priority] || "medium";
+    const pv = PRIO[q.priority] || "medium", sel = h("select", { class: "prio-select prio-" + pv, "aria-label": `Priority of question ${i + 1}`, onchange: () => { q.priority = sel.value; rerender(); } },
+      ["high", "medium", "low"].map((v) => h("option", { value: v, selected: v === pv }, nice(v))));
+    $(".q-top .item-head", li).prepend(sel);
+    li.classList.toggle("answered", !!q.answered);
+    const cb = h("input", { type: "checkbox", class: "q-pick", "aria-label": `Select question ${i + 1}` });
+    cb.checked = picked.has(q.id);
+    cb.addEventListener("change", () => { cb.checked ? picked.add(q.id) : picked.delete(q.id); });
+    const ans = h("button", { type: "button", class: "btn btn-ghost btn-sm", "aria-pressed": String(!!q.answered),
+      onclick: () => { q.answered = !q.answered; picked.delete(q.id); rerender(); } }, q.answered ? "Answered ✔ (undo)" : "Mark answered");
+    $(".q-top", li).prepend(cb); $(".q-actions", li).prepend(ans);
+  });
+  if (items.length && !$(".prio-legend")) $("#questions-body ol.items").before(h("p", { class: "prio-legend" }, h("span", null, h("i", { style: "background:#e26a6a" }), "High — blocks scoping"), h("span", null, h("i", { style: "background:#f0b84b" }), "Medium — affects estimate"), h("span", null, h("i", { style: "background:#94a3b8" }), "Low — nice to know")));
+  const bar = $("#questions-body .toolbar");
+  if (bar && !$(".q-tools", bar)) {
+    const tools = h("span", { class: "q-tools" },
+      h("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: () => { const all = state.questions.filter((q) => !q.answered); const every = all.every((q) => picked.has(q.id)); all.forEach((q) => (every ? picked.delete(q.id) : picked.add(q.id))); syncQuestionChecks(); } }, "Select all"),
+      h("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: () => { const qs = chosen(); qs.length ? copyText(qs.map((q, i) => `${i + 1}. ${q.text.trim()}`).join("\n"), `${qs.length} question${qs.length > 1 ? "s" : ""} copied`) : toast("No open questions to copy", "error"); } }, "Copy selected"),
+      h("button", { type: "button", class: "btn btn-primary btn-sm", id: "btn-email", onclick: () => {
+        const qs = chosen(); if (!qs.length) return toast("No open questions for an email", "error");
+        const body = `Hi,\n\nThanks for your message. Before we start, a few quick questions so I can get the scope right:\n\n${qText(qs)}\n\nThanks!`;
+        copyText(body, "Email draft copied");
+        window.location.href = "mailto:?subject=" + encodeURIComponent("A few questions about your project") + "&body=" + encodeURIComponent(body);
+      } }, "Generate email"));
+    tools.append(h("button", { type: "button", class: "btn btn-secondary btn-sm", id: "btn-download-q", onclick: () => {
+      const qs = chosen(); if (!qs.length) return toast("No open questions to download", "error");
+      const a = h("a", { href: URL.createObjectURL(new Blob([`Questions about your project\n\n${qText(qs)}\n`], { type: "text/plain" })), download: "client-questions.txt" }); document.body.append(a); a.click(); a.remove(); toast("Questions downloaded");
+    } }, "Download .txt"));
+    bar.append(tools);
+  }
+  groupQuestions();
+}
+function _g() { groupQuestions(); }
+function syncQuestionChecks() { $$("#questions-body .q-item").forEach((li) => { const cb = $(".q-pick", li); if (cb) cb.checked = picked.has(li.dataset.qid); }); }
+function groupQuestions() {
+  const ol = $("#questions-body ol.items"); if (!ol) return;
+  const lis = $$(".q-item", ol), groups = new Map();
+  lis.forEach((li) => { const q = state.questions.find((x) => x.id === li.dataset.qid), t = topicOf(q); groups.set(t, [...(groups.get(t) || []), [li, q]]); });
+  const rank = (l) => Math.min(...l.map(([, q]) => RANK[q.priority] ?? 1));
+  [...groups].sort((a, b) => (a[0] === "Added by you") - (b[0] === "Added by you") || rank(a[1]) - rank(b[1])).forEach(([t, l]) => {
+    ol.append(h("li", { class: "q-group", role: "presentation" }, h("h4", null, t), h("span", { class: "meta" }, `${l.length} question${l.length > 1 ? "s" : ""}`)));
+    l.sort((a, b) => (RANK[a[1].priority] ?? 1) - (RANK[b[1].priority] ?? 1)).forEach(([li]) => ol.append(li));
+  });
+}
+function syncNext() {
+  let box = $("#next-action"); if (!box) { box = h("div", { id: "next-action", class: "next-action" }); $("#stats-strip").after(box); }
+  const list = state.analysis.tensions || [], open = list.filter((t) => !handled.has(t.id)).length;
+  const qs = state.questions.filter((q) => q.text.trim() && !q.answered), hi = qs.filter((q) => (PRIO[q.priority] || "medium") === "high").length;
+  const [msg, id, cta] = open ? [`Resolve ${open} conflict${open > 1 ? "s" : ""} first — the client’s own words disagree.`, "sec-tensions", "Review conflicts"]
+    : qs.length ? [`Send ${qs.length} open question${qs.length > 1 ? "s" : ""} to the client${hi ? ` — ${hi} High priority` : ""}.`, "sec-questions", "Open questions"]
+    : ["Nothing left to ask. Review the brief and export it.", "sec-brief", "Open brief"];
+  box.replaceChildren(h("span", { class: "na-label" }, "Next step"), h("span", { class: "na-msg" }, msg), h("button", { type: "button", class: "btn btn-primary btn-sm", onclick: () => go(id) }, cta));
+}
+function paintStepper() {
+  const st = $("#stepper"); if (!st) return; const a = state.analysis, live = !!a && !$("#workspace").hidden;
+  const open = live ? state.questions.filter((q) => q.text.trim() && !q.answered).length : 0, pct = $("#brief-progress strong");
+  const stages = [[live, "Pasted"], [live, live ? `${a.counts.missing + a.counts.unclear} to resolve` : "Waiting"], [live && pct && pct.textContent.startsWith("100"), pct ? pct.textContent : "Waiting"],
+    [live && !open, live ? `${open} open` : "Waiting"], [live && state.replies.length > 0, live ? `${state.replies.length} applied` : "Waiting"]];
+  const done = stages.filter((x) => x[0]).length;
+  st.replaceChildren(h("ol", null, ...NAV.map(([id, label], i) => h("li", null, h("button", { type: "button", class: "step" + (stages[i][0] ? " done" : "") + (id === current ? " current" : ""), "aria-current": id === current ? "step" : "false", disabled: id !== "input-view" && !live, onclick: () => go(id) },
+    h("span", { class: "step-n" }, stages[i][0] ? "✓" : String(i + 1)), h("span", { class: "step-t" }, label, h("small", null, stages[i][1])))))),
+    h("div", { class: "step-tools" }, h("span", { class: "meta" }, `${done}/5 stages`),
+      h("button", { type: "button", class: "btn btn-ghost btn-sm", disabled: !live || !state.undo.length, onclick: () => { undo(); rerender(); } }, "↶ Undo"),
+      h("button", { type: "button", class: "btn btn-ghost btn-sm", disabled: !live || !state.redo.length, onclick: () => { redo(); rerender(); } }, "↷ Redo")));
+}
+
+// ---------------------------------------------------------------- wiring
+let raf = 0;
+const obs = new MutationObserver(() => { if (busy) return; cancelAnimationFrame(raf); raf = requestAnimationFrame(run); });
+const watch = () => obs.observe($("#workspace"), { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+function run() {
+  if (busy || !state.analysis && !$("#workspace").hidden) return;
+  busy = true; obs.disconnect();
+  try { sync(); } finally { watch(); busy = false; }
+}
+setupInput(); setupNav(); watch(); run();

@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BriefReady — From vague message to honest brief</title>
+  <meta name="description" content="Paste a client request. BriefReady separates what was clearly stated, what is vague and what is missing, then builds an honest, editable project brief.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f5eff'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="/css/theme.css">
+  <script type="module" src="/js/main.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="BriefReady home">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" /><path d="M9 16.5l4.5 4.5L23 11" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div>
+        <span class="brand-name">Brief<b>Ready</b></span>
+        <span class="brand-tag">From vague message to honest brief.</span>
+      </div></a>
+    <div class="topbar-actions">
+      <nav class="topnav" aria-label="Sections">
+        <button type="button" data-nav="analysis">Analysis</button><button type="button" data-nav="brief">Project brief</button><button type="button" data-nav="questions">Questions</button><button type="button" data-nav="reply">Client reply</button>
+      </nav>
+      <span class="nav-note">Private by default</span>
+      <button id="new-analysis" class="btn btn-secondary" type="button">New analysis</button>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <!-- STEP 1: PASTE -->
+    <section id="input-view" class="container" aria-labelledby="input-title">
+      <div class="intro">
+        <p class="eyebrow">Project intake / Document intelligence</p>
+        <aside class="side-note"><strong>Clarity, not guesswork</strong><span>Rules-only analysis · quotes verified before use</span></aside>
+        <h1 id="input-title">Get clear on what was actually requested.</h1>
+        <p class="lead">Turn a message into a brief you can stand behind. Every fact stays tied to the client’s words — anything else stays open.</p>
+      </div>
+
+      <form id="input-form" class="card input-card" novalidate>
+        <div class="card-head"><span class="num-badge">01</span><div><h2>Start with the original request</h2><p>Paste the message as you received it. We’ll keep the wording intact.</p></div></div>
+        <div class="sample-row"><label for="sample-select">Or start with a sample</label><select id="sample-select" class="select"><option value="">Choose an example…</option></select><span class="privacy-pill">Not stored · no AI required</span></div>
+        <label for="request-text" class="field-label">Client request</label>
+        <textarea id="request-text" class="textarea" rows="5" maxlength="5000" spellcheck="false" aria-describedby="char-count input-error input-hint" placeholder="Paste a WhatsApp message, email or brief here… For example: “I need a modern website for my bakery, quickly.”"></textarea>
+        <div class="field-row">
+          <p id="input-hint" class="hint">Nothing you paste is stored on the server. Your analysis lives in this browser tab only.</p>
+          <p id="char-count" class="counter" aria-live="polite">0 / 5,000</p>
+        </div>
+        <p id="input-error" class="error" role="alert" hidden></p>
+        <div id="ai-option" class="ai-option" hidden>
+          <label for="use-ai"><input type="checkbox" id="use-ai"> Also ask Claude for suggestions <span class="hint">(optional — contact details are masked first, and every suggestion must pass exact quote verification)</span></label>
+        </div>
+        <div class="actions">
+          <button id="btn-analyze" class="btn btn-primary" type="submit"><span class="btn-label">Analyse request</span></button>
+          <button id="btn-clear" class="btn btn-ghost" type="button">Clear text</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- STEPS 3-8: WORKSPACE -->
+    <section id="workspace" class="container wide" aria-label="Analysis workspace" hidden>
+      <div class="ws-head">
+        <div><p class="eyebrow">Analysis workspace</p><h2>What the message actually says</h2><p class="ws-sub">Confirmed facts, vague language, and open decisions — each kept distinct.</p></div>
+        <div class="ws-badges"><span id="mode-badge" class="badge badge-mode"></span><span id="verify-counter" class="verify-counter"></span></div>
+      </div>
+      <div id="stats-strip" class="stats-strip" aria-label="Summary"></div>
+      <div id="warnings" role="alert"></div><p id="mode-note" hidden></p><span id="count-chips" hidden></span><button id="btn-edit-request" type="button" hidden>Edit request</button>
+
+      <div class="split">
+        <section class="panel source-panel" aria-labelledby="source-title">
+          <div class="panel-head">
+            <h2><span class="num-badge">02</span><span id="source-title">Original request</span></h2>
+            <label class="switch" for="toggle-highlights"><input type="checkbox" id="toggle-highlights" checked> Show all highlights</label>
+          </div>
+          <div id="doc-tabs" class="doc-tabs" role="group" aria-label="Source documents"></div>
+          <div id="source-text" class="source-text" tabindex="0" role="region" aria-label="Source text with highlighted evidence"></div>
+          <div id="inspector" class="inspector" aria-live="polite">
+            <h3 class="inspector-title">Evidence inspector</h3>
+            <p class="hint">Select any item, brief entry or highlighted phrase to see its exact quotation, classification and verification status.</p>
+          </div>
+        </section>
+        <section class="panel register-panel" aria-label="Decision register">
+          <div class="panel-head"><h2><span class="num-badge">03</span>Decision register</h2><span class="hint">Only checked quotations can be confirmed.</span></div>
+          <div id="sec-register" class="reg-body"></div>
+        </section>
+      </div>
+
+      <section id="sec-tensions" class="panel sec" hidden>
+        <div class="sec-head"><span class="num-badge">!</span><div><p class="sec-eyebrow">Advisory</p><h2>Potential tensions</h2><p class="sec-sub">Signals worth a conversation — never confirmed requirements.</p></div></div>
+        <div id="tensions-body"></div>
+      </section>
+      <section id="sec-brief" class="panel sec">
+        <div class="sec-head"><span class="num-badge">04</span><div><p class="sec-eyebrow">Editable document</p><h2>Project brief</h2><p class="sec-sub">Verified facts stay source-backed. Your edits are labelled separately.</p></div></div>
+        <div id="brief-body"></div><div id="checklist-body" class="sub-block"></div>
+      </section>
+      <section id="sec-questions" class="panel sec">
+        <div class="sec-head"><span class="num-badge">05</span><div><p class="sec-eyebrow">Prioritised clarifications</p><h2>Questions for your client</h2><p class="sec-sub">Blocking decisions first. Edit freely before sending.</p></div></div>
+        <div id="questions-body"></div>
+      </section>
+      <section id="sec-reply" class="panel sec">
+        <div class="sec-head"><span class="num-badge">06</span><div><p class="sec-eyebrow">Answer-back loop</p><h2>When the client replies</h2><p class="sec-sub">Paste their answer. Only directly answered decisions can move to Confirmed.</p></div></div>
+        <div id="reply-body"></div><div id="log-body" class="sub-block"></div>
+      </section>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>BriefReady works without an account, a database or an API key. Pasted text is never stored or logged. <span id="version"></span></p>
+  </footer>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

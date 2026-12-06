@@ -1,0 +1,187 @@
+# BriefReady
+
+**From vague message to honest brief.**
+
+BriefReady turns a pasted client request (WhatsApp, email, DM) into a structured, editable project brief — and it
+never presents an assumption as a fact. Every statement the client actually made is backed by an exact, verified
+quotation; everything vague or undecided is labelled as such.
+
+## The problem
+
+Freelancers and small teams get requests like *“Build a modern website quickly”*. The important decisions —
+number of pages, features, content owner, budget, deadline, acceptance criteria — are unanswered, and a tidy “AI
+summary” would quietly fill the gaps with guesses. BriefReady does the opposite: it separates
+
+| Label | Meaning | Evidence |
+|---|---|---|
+| **Confirmed** (green) | Explicit, specific, checkable | Exact quotation + character offsets, independently verified |
+| **Unclear** (amber) | Mentioned but not defined (“modern”, “ASAP”) | Exact quotation + why it is ambiguous + a question to ask |
+| **Missing** (red) | An important decision the request never mentions | None, by design — no invented quotes |
+
+## Features (all implemented and working)
+
+- **Paste → analyse**: 5,000-character limit, live counter, empty-input validation, Clear, loading state, 8 sample requests
+  (website, logo, mobile app, e-commerce, video editing, SEO, content creation, contradictory requirements).
+- **Deterministic rules engine** (Python, no API key): deliverables, quantities, dates/deadlines, budget, technologies,
+  features, pages, responsibilities, dependencies, objectives, acceptance criteria, definition of done, design details,
+  explicit exclusions (“no animations”).
+- **Custom vague-term lexicon** with an explanation, “why it matters” and a suggested client question for every entry.
+- **Configurable decision taxonomy** (15 decisions) with applicability per project type (a logo is never asked for “number of pages”).
+- **Quote-integrity verifier** (independent module): exact-substring check, offset validation, support check, demotion/discard,
+  never promotes. If verification fails, a visible warning is shown and the rules-only result is used.
+- **Assumption Guard / traceability**: click any item, brief entry or highlighted phrase → the phrase is highlighted in the
+  original text; the inspector shows classification, exact quote, offsets and verification status; unsupported fields say
+  *“To be confirmed — no supporting statement found.”* A verified-quote counter is always visible.
+- **Tension Detector**: potential tensions (short deadline vs. large scope, “simple” vs. “advanced”, low budget vs. enterprise
+  scope) and direct contradictions (“one page” vs. “6 pages”, “no login” vs. “user accounts”), each with both verbatim quotes, a
+  reason, and a clarification question. Potential tensions are never called impossible.
+- **Prioritised client questions** (Critical / High / Medium / Low, ≤ 8 shown, de-duplicated per decision), editable, copy one or all.
+- **Editable brief** (11 sections): edit, add your own requirement, delete, reorder, undo/redo; user-added entries are labelled
+  and clearly distinct from client-stated, unclear and missing entries.
+- **Deliverables checklist** built only from verified Confirmed deliverables, with completion checkbox and editable notes.
+- **Answer-Back Loop**: paste the client’s reply → answers are extracted, quote-verified against the *reply*, and applied only
+  to the matching unresolved decision. Unanswered decisions stay unresolved, the original is preserved, and a session
+  **change log** records previous/new classification, previous/new value, source quotation, and reason.
+- **Copy & export**: copy whole brief, copy any section, copy one/all questions, download Markdown or plain text (checklist
+  state, “To be confirmed” fields and classification labels preserved).
+- **Optional hybrid mode** (Claude): see *AI and external-service disclosures*.
+- **Privacy**: no account, no database, no server-side storage, no request-body logging.
+
+## Screenshots
+
+Screenshots are generated from the real application by `python scripts/screenshots.py` (needs Chromium). They are **not
+committed** because the sandbox used to build this version could not launch a browser — run the script to produce
+`docs/screenshots/01-paste.png … 05-answer-back.png`.
+
+## Architecture (short)
+
+```
+public/  (HTML + CSS + vanilla JS modules)  ──fetch JSON──►  briefready/api.py  (validation, CSRF, rate limit)
+                                                               └─ service.py → engine → verifier → tension → questions → brief
+app.py (Flask) serves public/ and /api/*  — or —  src/app/api/* (plain-JS bridge) spawns `python -m briefready.bridge`
+```
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for details.
+
+## Technology stack
+
+- Backend: Python 3.11, Flask (HTTP only). The whole analysis engine is standard-library Python.
+- Frontend: HTML5, modern CSS, vanilla JavaScript (ES modules). No frameworks, no build step, no external requests.
+- Tests: pytest (unit, golden corpus, API/security, accessibility), Playwright (end-to-end).
+- Optional: Anthropic Messages API through the Python backend.
+- No TypeScript is used by the product. (The repository also contains the Next.js starter that hosts the live preview; see
+  ARCHITECTURE.md → *Preview host*. Its `.ts/.tsx` files are untouched platform scaffolding, and BriefReady adds none.)
+
+## Project structure
+
+```
+app.py                     Flask entry point (static files + /api)
+briefready/
+  taxonomy.py              Decision taxonomy (data) + applicability/priority helpers
+  lexicon.py               Vague-term lexicon
+  preprocess.py            Whitespace normalisation, sentences, contact masking
+  extract.py               Dates, numbers, quantities, budget
+  engine.py                Rules engine (Confirmed/Unclear items, Missing detection, de-duplication)
+  verifier.py              Independent quote-integrity verifier
+  tension.py               Tension / contradiction detector
+  questions.py             Prioritised questions
+  brief.py                 Brief, checklist, Markdown/text export
+  answerback.py            Client-reply loop and change records
+  ai.py                    Optional Claude integration (proposal only)
+  service.py               Orchestration + analysis modes
+  api.py                   Framework-neutral API (validation, CSRF, CORS, rate limits)
+  bridge.py                stdin/stdout bridge used by the Node preview host
+  samples.py               Sample requests and example client replies
+public/                    index.html, css/styles.css, js/*.js
+tests/                     pytest suites, golden_corpus.json (30), e2e/ (Playwright + jsdom smoke test)
+src/app/api, src/lib       Plain-JS bridge routes for the preview host
+```
+
+## Installation
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt            # Flask (+ gunicorn for production)
+```
+
+## Environment variables
+
+See [.env.example](.env.example). All are optional.
+
+| Variable | Purpose | Default |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | Enables optional hybrid mode (server-side only) | unset → rules-only |
+| `ANTHROPIC_MODEL` | Claude model id | `claude-sonnet-4-5` |
+| `AI_TIMEOUT_SECONDS` | AI request timeout | `25` |
+| `RATE_LIMIT_AI_PER_MINUTE` / `RATE_LIMIT_API_PER_MINUTE` | Per-client limits | `6` / `120` |
+| `CORS_ALLOWED_ORIGINS` | Comma-separated cross-origin allow-list | empty (same-origin only) |
+| `TRUST_PROXY` | `1` when behind your own reverse proxy | `0` |
+| `HOST`, `PORT` | Local server bind | `127.0.0.1`, `5000` |
+
+## Local development
+
+```bash
+python app.py                  # http://127.0.0.1:5000
+flask --app app run --debug    # auto-reload alternative
+```
+
+## Testing
+
+```bash
+pip install -r requirements-dev.txt
+python -m playwright install chromium     # once, for the browser tests
+python -m pytest                          # unit + golden corpus + API + a11y (+ e2e if Chromium can launch)
+python -m pytest tests/e2e                # end-to-end journey only
+```
+
+Details and honest coverage notes: [TESTING.md](TESTING.md).
+
+## Deployment
+
+Any Python host works; nothing else is needed (no database).
+
+- **Render / Railway / Heroku-style**: `Procfile` and `render.yaml` are included (`gunicorn app:app`). Set `TRUST_PROXY=1`.
+  Add `ANTHROPIC_API_KEY` only if you want hybrid mode.
+- **Docker**: `docker build -t briefready . && docker run -p 5000:5000 briefready`.
+- **Health check**: `GET /api/health`.
+- Serve over HTTPS. Keep `workers ≥ 2` if you like; the AI rate limiter is per process (see limitations).
+
+## Privacy and security approach
+
+No accounts, no database, no server-side storage, no request-body logging, contact details masked before any AI call, API key
+only on the server, length limits, strict input validation, text-only rendering (no `innerHTML`), strict CSP, CSRF defence
+(custom header + Origin check), CORS allow-list, rate limiting on the AI path, prompt-injection safeguards. See
+[SECURITY.md](SECURITY.md).
+
+## Known limitations
+
+- **English only**, and rule-based: unusual phrasing is missed (it will show up as Missing/not detected, never as a false Confirmed).
+  Detection quality is measured only on a 30-request *synthetic* corpus — this is **not** a claim of real-world accuracy.
+- Answer-back matches replies to decisions **by taxonomy category**, one reply item per open decision. A colour in a reply can,
+  for example, resolve an open “design” question even though it does not define a tone word. Always review the change log.
+- Replies that retract or change something already Confirmed (“actually, move the deadline to May 20”) are shown as
+  *information not matched to an open question*; they do not rewrite Confirmed items.
+- Negative answers (“no budget limit”, “no preference”) are not interpreted.
+- Tensions are heuristics (see `tension.py`); “no tension detected” does not prove there is none.
+- The optional AI path has been tested with a fake transport (schema validation, fabricated quotes, masking, fallback) but **not
+  against the live Anthropic API** in the build environment.
+- Browser-level (Playwright) tests are included but could not be executed in the build sandbox (missing system libraries for
+  Chromium); the same journey was verified there with a jsdom smoke test. Run `pytest tests/e2e` on a normal machine.
+- Rate limiting is in-memory per process.
+- Undo/redo covers brief, checklist and questions edits in the current tab session only; nothing persists across a reload.
+
+## Future roadmap
+
+Multi-language lexicons; user-editable taxonomy file; answer-back question numbering (“1. … 2. …”); handling of retractions and
+negative answers; PDF/DOCX export; shareable read-only briefs (opt-in, encrypted); larger real-world evaluation corpus.
+
+## AI and external-service disclosures
+
+- Core analysis is 100 % local, deterministic Python. No external service is contacted in rules-only mode.
+- If `ANTHROPIC_API_KEY` is set **and** the user ticks “Also ask Claude for suggestions”, the request text — with e-mail
+  addresses and phone numbers replaced by `[EMAIL]` / `[PHONE]` — is sent to Anthropic’s Messages API from the server.
+  Nothing is sent otherwise.
+- The model only proposes items. They must match the masked text by exact quotation, pass schema validation, and pass the
+  independent verifier. If anything fails, the rules-only result is used and labelled *“Rules-only fallback after an AI failure.”*
+- The UI always states which mode produced the result; it never claims AI analysis when none occurred.
+- No analytics, trackers, fonts or CDNs are loaded by the front end.
