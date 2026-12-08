@@ -3,6 +3,7 @@ import { state, undo, redo } from "./state.js";
 import { h, copyText, toast } from "./dom.js";
 import { api } from "./api.js";
 import { printBrief } from "./brief.js";
+import { openPresentation } from "./present.js";
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -94,6 +95,7 @@ function setupNav() {
   $(".topbar").after(h("nav", { class: "stepper", id: "stepper", "aria-label": "Workflow progress" }));
   const actions = $(".topbar-actions");
   actions.prepend(h("span", { class: "project-chip", id: "project-chip", hidden: true }),
+    h("button", { type: "button", class: "btn btn-secondary", id: "btn-present", hidden: true, title: "Walk the client through the brief, full screen", onclick: () => openPresentation() }, "Present to client"),
     h("button", { type: "button", class: "btn btn-secondary", id: "btn-print", hidden: true, title: "Print the brief, or save it as a PDF, using your browser", onclick: () => printBrief() }, "Print / Save as PDF"));
 }
 function mark(id) { current = id; paintStepper(); $$(".side-nav button").forEach((b) => b.setAttribute("aria-current", String(b.dataset.target === id))); }
@@ -104,8 +106,8 @@ function sync() {
   document.body.classList.toggle("has-analysis", live);
   $$(".side-nav button").forEach((b) => { const t = document.getElementById(b.dataset.target); b.disabled = !t || t.hidden || (live === false && b.dataset.target !== "input-view"); });
   paintStepper();
-  const chip = $("#project-chip"), print = $("#btn-print");
-  chip.hidden = print.hidden = !live;
+  const chip = $("#project-chip"), print = $("#btn-print"), present = $("#btn-present");
+  chip.hidden = print.hidden = present.hidden = !live;
   if (!live) return;
   if (state.analysis !== lastAnalysis) { lastAnalysis = state.analysis; handled.clear(); picked.clear(); }
   const a = state.analysis, dl = a.items.find((i) => i.label === "confirmed" && i.category === "deliverables");

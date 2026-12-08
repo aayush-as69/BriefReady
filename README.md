@@ -60,6 +60,11 @@ summary” would quietly fill the gaps with guesses. BriefReady does the opposit
   checklist and the questions. The built-in PDF writer uses the standard PDF fonts, which only cover Western European text;
   for a brief with other characters (for example ₹ or another script) it says so and opens your browser’s print dialog on a
   clean document view instead (“Save as PDF”), so no character is ever replaced. Word export keeps every character.
+- **Client presentation mode**: “Present to client” opens a full-screen, read-only walk-through for a call or screen share:
+  a cover with the counts, one slide per agreed section (“You told us” for client statements, “Our suggestion” for your own
+  additions, with priorities), what is still to decide in plain words, the open questions, and next steps. Arrow keys,
+  Page Up/Down, Home/End and Esc work; “Show the client’s words” reveals the exact quotations. It uses only what is already
+  in the tab: no request is made, nothing is stored, and there is no sharing link or account.
 - **Optional local draft recovery**: off by default. When the user explicitly enables it, the request, analysis, brief edits,
   checklist, questions and answer-back progress are saved in the browser’s local storage so a refresh or accidental tab close
   can be recovered. The app shows when a draft exists, lets the user restore, discard or clear it, refuses stale/cross-tab

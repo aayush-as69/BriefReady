@@ -51,6 +51,14 @@ cd /tmp && npm i jsdom && cd - && NODE_PATH=/tmp/node_modules python -m pytest t
   (`cd /tmp && npm i jsdom`, start `python app.py`, then `NODE_PATH=/tmp/node_modules node tests/e2e/jsdom_smoke.cjs`).
 - Next.js host: `next typegen`, `tsc --noEmit` and `next build` pass; the preview health check passes.
 
+## Results recorded for client presentation mode (Feature 8)
+
+- `python -m pytest` with jsdom, Playwright 1.63 + Chromium and `pdftotext`: **330 passed, 0 failed**.
+- `test_client_presentation_is_read_only_keyboard_driven_and_offline` opens the presentation, checks focus moves to the slide
+  title and the page behind is inert, walks slides with the keyboard, checks the “You told us” / “Our suggestion” / priority
+  labels and the quotations toggle, confirms there are no editable fields and **no network requests** while presenting, then
+  closes with Esc and checks focus returns to the button.
+
 ## Results recorded for PDF and Word exports (Feature 7)
 
 - `python -m pytest` with jsdom, Playwright 1.63 + Chromium and poppler’s `pdftotext`: **329 passed, 0 failed**.

@@ -400,3 +400,46 @@ def test_pdf_and_word_downloads_and_print_fallback(page):
     printed = page.evaluate("window.__printed")
     assert "₹50,000" in printed and "PROJECT BRIEF" in printed
     expect(page.locator(".toast")).to_contain_text("Save as PDF")
+
+
+def test_client_presentation_is_read_only_keyboard_driven_and_offline(page):
+    analyse_sample(page)
+    # one of our own additions and a priority, to see them labelled for the client
+    page.locator("[data-bsec='features'] button:has-text('Add requirement')").click()
+    page.locator("[data-bsec='features'] .b-item.user textarea").fill("Newsletter signup")
+    page.locator("[data-bsec='features'] .b-item.confirmed .b-importance").first.select_option("must")
+    requests = []
+    page.on("request", lambda r: requests.append(r.url))
+    page.click("#btn-present")
+    dialog = page.get_by_role("dialog", name="Client presentation")
+    expect(dialog).to_be_visible()
+    expect(dialog.locator(".p-title")).to_be_focused()
+    expect(dialog.locator(".p-count")).to_contain_text("Slide 1 of")
+    assert page.evaluate("() => document.querySelector('main').inert") is True
+    # walk forward until the features slide
+    for _ in range(12):
+        if "Features" in dialog.locator(".p-title").inner_text():
+            break
+        page.keyboard.press("ArrowRight")
+    expect(dialog.locator(".p-title")).to_have_text("Features")
+    expect(dialog.locator(".p-item").filter(has_text="contact form")).to_contain_text("You told us")
+    expect(dialog.locator(".p-item").filter(has_text="contact form")).to_contain_text("Must have")
+    expect(dialog.locator(".p-item.ours")).to_contain_text("Our suggestion")
+    expect(dialog.locator(".p-own").first).to_be_hidden()
+    dialog.locator(".p-sources").click()
+    expect(dialog.locator(".p-own").first).to_be_visible()
+    expect(dialog.locator(".p-own").first).to_contain_text("In your words: “")
+    page.keyboard.press("End")
+    expect(dialog.locator(".p-title")).to_have_text("Next steps")
+    expect(dialog.locator(".p-next")).to_be_disabled()
+    page.keyboard.press("ArrowLeft")
+    expect(dialog.locator(".p-title")).to_contain_text("Questions for you")
+    first_q = page.evaluate("() => document.querySelector('.p-questions li').textContent")
+    assert first_q and "?" in first_q
+    # nothing can be edited in the presentation, and nothing was sent anywhere
+    assert dialog.locator("textarea, input, select, [contenteditable]").count() == 0
+    assert requests == []
+    page.keyboard.press("Escape")
+    expect(dialog).to_have_count(0)
+    expect(page.locator("#btn-present")).to_be_focused()
+    assert page.evaluate("() => document.querySelector('main').inert") is False
