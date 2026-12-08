@@ -1,87 +1,69 @@
-// Editable brief, deliverables checklist, and copy/export actions.
-import { h, icon, badge, copyText, download, toast, autosize } from "./dom.js";
-import { state, pushUndo, undo, redo, uid, counts } from "./state.js";
-import { selectBriefItem, selectPlaceholder, select, selectAnalysisItem } from "./source.js";
-import { api } from "./api.js";
-import { itemById } from "./state.js";
-import { questionsText } from "./views.js";
+// Brief editor: a document with an outline, search and filters, priorities, moving between sections,
+// per-requirement history and original-wording restoration, plus the deliverables checklist.
+import { $, $$, h, icon, badge, toast, autosize, emptyState, plural, rerender, scrollBehavior, timeText } from "./dom.js";
+import { state, pushUndo, uid, counts, itemById, entryStatus, STATUS_TEXT, logEvent, originEvent } from "./state.js";
+import { selectBriefItem, selectPlaceholder, selectAnalysisItem } from "./source.js";
+import { runExport, projectName } from "./export.js";
 
-const rerender = (focus) => window.dispatchEvent(new CustomEvent("br:render", { detail: { focusLast: focus } }));
+export const IMPORTANCE = [["", "No priority"], ["must", "Must have"], ["should", "Should have"], ["could", "Could have"]];
+const IMPORTANCE_NAME = Object.fromEntries(IMPORTANCE);
+const STATUS_TAG = { client: "confirmed", edited: "edited", unresolved: null, awaiting: "user" };
+const FILTERS = [["all", "All"], ["client", "Client wording"], ["edited", "Edited"], ["unresolved", "Unresolved"], ["awaiting", "Awaiting confirmation"], ["must", "Must have"]];
 
-// ------------------------------------------------------------------ export
-function exportPayload(format, section) {
-  const c = counts();
-  const brief = {
-    sections: state.brief.sections.map((s) => ({
-      key: s.key,
-      items: s.items.filter((i) => i.text.trim()).map((i) => ({
-        text: i.text, label: i.label, quote: i.quote, start: i.start, end: i.end, doc: i.doc, edited: i.edited,
-        importance: i.importance || undefined,
-      })),
-    })),
-  };
-  return {
-    format, section: section || undefined, brief,
-    checklist: state.checklist.filter((k) => k.name.trim()).map((k) => ({
-      name: k.name, description: k.description, quote: k.quote, start: k.start, end: k.end, done: k.done, source: k.source,
-    })),
-    questions: state.questions.filter((q) => q.text.trim()).map((q) => ({ text: q.text, priority: q.priority })),
-    meta: { mode_label: state.analysis.mode_label, verified_quotes: `${c.verified}/${c.quoted}` },
-  };
+let bFilter = "all", bQuery = "";
+const collapsed = new Set(); // section keys the user collapsed; in memory only
+const expanded = new Set(); // empty sections the user opened
+// Kept across renders so typing in it never loses focus.
+const briefSearch = h("input", { type: "search", id: "brief-search", class: "input input-search", placeholder: "Search the brief…", "aria-label": "Search brief entries", autocomplete: "off" });
+briefSearch.addEventListener("input", () => { bQuery = briefSearch.value.trim().toLowerCase(); applyBriefFilter(); });
+
+export function focusBriefSearch() {
+  briefSearch.focus();
+  briefSearch.select();
 }
 
-const fromBase64 = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-
-async function runExport(format, section, action) {
-  try {
-    const res = await api("/api/export", exportPayload(format, section));
-    if (action === "copy") await copyText(res.content, section ? "Section copied" : "Brief copied to clipboard");
-    else {
-      download(res.filename, res.content_base64 ? fromBase64(res.content_base64) : res.content, res.mime);
-      toast("Downloaded " + res.filename);
-    }
-  } catch (err) {
-    if (err.code === "pdf_unsupported_text") return printBrief(err.message);
-    toast(err.message, "error");
-  }
+function isOpen(sec) {
+  if (collapsed.has(sec.key)) return false;
+  return sec.items.length > 0 || expanded.has(sec.key);
 }
 
-// The browser's own "Save as PDF", given a clean, document-only page: the plain-text export, so every
-// character of the client's wording survives. Nothing leaves the browser except the export call itself.
-export async function printBrief(reason) {
-  try {
-    const res = await api("/api/export", exportPayload("txt"));
-    document.getElementById("print-doc")?.remove();
-    document.body.append(h("div", { id: "print-doc", class: "print-doc" }, res.content));
-    document.body.classList.add("printing-doc");
-    const done = () => { document.body.classList.remove("printing-doc"); document.getElementById("print-doc")?.remove(); };
-    window.addEventListener("afterprint", done, { once: true });
-    if (reason) toast(reason + " Opening your browser's print dialog: choose “Save as PDF”.");
-    window.print();
-  } catch (err) {
-    toast(err.message, "error");
-  }
+function statusBadge(b) {
+  const status = entryStatus(b);
+  if (status === "unresolved") return badge(b.label);
+  if (b.label === "reply" && status === "client") return badge("reply", "Client wording · reply");
+  return badge(STATUS_TAG[status], status === "awaiting" && b.label === "user" ? "Added by you" : STATUS_TEXT[status]);
 }
 
-// ------------------------------------------------------------------- brief
-export const IMPORTANCE = [["", "No priority set"], ["must", "Must have"], ["should", "Should have"], ["could", "Could have"]];
-
-// Moving keeps the entry object itself, so its label, source quotation, offsets and edit history travel with it.
+// ------------------------------------------------------------------ moving and reordering
 function moveToSection(sec, index, key) {
   const target = state.brief.sections.find((s) => s.key === key);
   if (!target || target === sec) return;
   pushUndo();
   const [item] = sec.items.splice(index, 1);
   target.items.push(item);
+  logEvent(item, { type: "moved", by: "you", from: sec.title, to: target.title });
+  collapsed.delete(target.key);
   toast(`Moved to “${target.title}”. Use Undo to move it back.`);
-  window.dispatchEvent(new CustomEvent("br:render", { detail: { focusSelector: `[data-bid="${item.id}"] textarea` } }));
+  rerender({ focusSelector: `[data-bid="${item.id}"] textarea` });
 }
 
+function reorder(sec, index, dir, focusCls) {
+  const j = index + dir;
+  if (j < 0 || j >= sec.items.length) return;
+  pushUndo();
+  const item = sec.items[index];
+  [sec.items[index], sec.items[j]] = [sec.items[j], sec.items[index]];
+  if (!focusCls) toast(dir < 0 ? "Moved up" : "Moved down");
+  rerender({ focusSelector: `[data-bid="${item.id}"] ${focusCls ? "." + focusCls : "textarea"}` });
+}
+
+// ------------------------------------------------------------------ one entry
 function briefRow(sec, item, index) {
-  const ta = h("textarea", { rows: "1", "aria-label": `${sec.title}: entry ${index + 1}` });
+  const ta = h("textarea", { rows: "1", class: "b-text", "aria-label": `${sec.title}: entry ${index + 1}` });
   ta.value = item.text;
   ta.addEventListener("focus", () => {
     ta._undone = false;
+    ta._before = item.text;
     selectBriefItem(item);
   });
   ta.addEventListener("input", () => {
@@ -91,54 +73,65 @@ function briefRow(sec, item, index) {
     if (item.source !== "user") item.edited = true;
     autosize(ta);
   });
+  // One history event per editing session (on leaving the field), not per keystroke.
+  ta.addEventListener("change", () => {
+    if (ta._before != null && ta._before !== item.text) {
+      if (item.source === "user" && !ta._before) {
+        const origin = (item.history || []).find((e) => e.type === "added");
+        if (origin) origin.to = item.text;
+      } else logEvent(item, { type: "edited", by: "you", from: ta._before, to: item.text });
+    }
+    ta._before = item.text;
+  });
   ta.addEventListener("keydown", (e) => {
     if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
       e.preventDefault();
-      moveKeyboard(e.key === "ArrowUp" ? -1 : 1);
+      reorder(sec, index, e.key === "ArrowUp" ? -1 : 1);
     }
   });
   requestAnimationFrame(() => autosize(ta));
-  const move = (dir) => {
-    const j = index + dir;
-    if (j < 0 || j >= sec.items.length) return;
-    pushUndo();
-    [sec.items[index], sec.items[j]] = [sec.items[j], sec.items[index]];
-    window.dispatchEvent(new CustomEvent("br:render", { detail: { focusSelector: `[data-bid="${item.id}"] .${dir < 0 ? "btn-up" : "btn-down"}` } }));
-  };
-  function moveKeyboard(dir) {
-    const j = index + dir;
-    if (j < 0 || j >= sec.items.length) return;
-    pushUndo();
-    [sec.items[index], sec.items[j]] = [sec.items[j], sec.items[index]];
-    toast(dir < 0 ? "Moved up" : "Moved down");
-    window.dispatchEvent(new CustomEvent("br:render", { detail: { focusSelector: `[data-bid="${item.id}"] textarea` } }));
-  }
+
   const sectionSelect = h("select", { class: "select-sm b-move", "aria-label": `Move “${item.text.slice(0, 40) || "entry"}” to another section` },
     state.brief.sections.map((s) => h("option", { value: s.key, selected: s.key === sec.key }, s.key === sec.key ? `In: ${s.title}` : `Move to: ${s.title}`)));
   sectionSelect.addEventListener("change", () => moveToSection(sec, index, sectionSelect.value));
   const importance = h("select", { class: "select-sm b-importance", "aria-label": "Priority of this entry" },
     IMPORTANCE.map(([v, t]) => h("option", { value: v, selected: (item.importance || "") === v }, t)));
-  importance.addEventListener("change", () => { pushUndo(); item.importance = importance.value || undefined; rerender(); });
+  importance.addEventListener("change", () => {
+    pushUndo();
+    item.importance = importance.value || undefined;
+    logEvent(item, { type: "priority", by: "you", to: item.importance || "" });
+    rerender({ focusSelector: `[data-bid="${item.id}"] .b-importance` });
+  });
   const restore = item.edited && item.original != null && item.original !== item.text
     ? h("button", { type: "button", class: "btn btn-ghost btn-sm b-restore", onclick: () => {
-      pushUndo(); item.text = item.original; item.edited = false; delete item.original;
-      toast("Original wording restored"); rerender(`[data-bid="${item.id}"] textarea`);
-    } }, "Restore original wording")
+      pushUndo();
+      logEvent(item, { type: "restored", by: "you", from: item.text, to: item.original });
+      item.text = item.original; item.edited = false; delete item.original;
+      toast("Original wording restored");
+      rerender({ focusSelector: `[data-bid="${item.id}"] textarea` });
+    } }, icon("restore"), "Restore original wording")
     : null;
   const btn = (cls, ic, label, fn, disabled) =>
-    h("button", { type: "button", class: `btn btn-ghost btn-icon ${cls}`, "aria-label": label, title: label, disabled: disabled || false, onclick: fn }, icon(ic));
-  const label = item.label;
-  const cls = `b-item ${label}${item.edited ? " edited" : ""}${item.importance ? " imp-" + item.importance : ""}`;
+    h("button", { type: "button", class: `btn btn-ghost btn-icon ${cls}`, "aria-label": label, "data-tip": label, disabled: disabled || false, onclick: fn }, icon(ic));
+  const status = entryStatus(item);
+  const changes = (item.history || []).filter((e) => e.type !== "extracted" && e.type !== "added").length;
+  const cls = `b-item ${item.label} st-${status}${item.edited ? " edited" : ""}${item.importance ? " imp-" + item.importance : ""}`;
+  const source = item.quote && item.label !== "user" && item.label !== "missing"
+    ? (item.edited
+      ? h("span", { class: "edited-tag" }, "Edited by you · source quote: “" + item.quote + "”")
+      : item.label === "unclear" || item.label === "tension" ? null : h("span", { class: "b-source" }, "Source: “" + item.quote + "”"))
+    : item.edited ? h("span", { class: "edited-tag" }, "Edited by you") : null;
   return h("div", { class: cls, dataset: { bid: item.id, key: "brief:" + item.id } },
-    h("div", null, badge(label), item.importance ? h("span", { class: "imp-tag" }, IMPORTANCE.find(([v]) => v === item.importance)[1]) : null),
-    h("div", null, ta,
-      item.edited && item.quote ? h("span", { class: "edited-tag" }, "Edited by you · source quote: “" + item.quote + "”") : item.edited ? h("span", { class: "edited-tag" }, "Edited by you") : null,
-      h("div", { class: "b-meta" }, importance, sectionSelect, restore)),
+    h("div", { class: "b-main" }, ta,
+      h("div", { class: "b-line" }, statusBadge(item), item.importance ? h("span", { class: "imp-tag imp-tag-" + item.importance }, IMPORTANCE_NAME[item.importance]) : null, source),
+      h("div", { class: "b-meta" }, importance, sectionSelect, restore,
+        changes ? h("button", { type: "button", class: "btn btn-ghost btn-sm b-history", onclick: () => { selectBriefItem(item); window.dispatchEvent(new CustomEvent("br:evidence", { detail: { open: true } })); } },
+          icon("history"), plural(changes, "change")) : null)),
     h("div", { class: "b-controls" },
-      btn("btn-locate", "target", "Show source evidence for this entry", () => selectBriefItem(item)),
-      btn("btn-up", "up", "Move up", () => move(-1), index === 0),
-      btn("btn-down", "down", "Move down", () => move(1), index === sec.items.length - 1),
-      btn("btn-delete", "trash", "Delete this entry", () => {
+      btn("btn-locate", "target", "Show source evidence for this entry", () => { selectBriefItem(item); window.dispatchEvent(new CustomEvent("br:evidence", { detail: { open: true } })); }),
+      btn("btn-up", "up", "Move up", () => reorder(sec, index, -1, "btn-up"), index === 0),
+      btn("btn-down", "down", "Move down", () => reorder(sec, index, 1, "btn-down"), index === sec.items.length - 1),
+      btn("btn-delete btn-danger-ghost", "trash", "Delete this entry", () => {
         pushUndo();
         sec.items.splice(index, 1);
         toast("Entry deleted. Use Undo to restore it.");
@@ -146,93 +139,181 @@ function briefRow(sec, item, index) {
       })));
 }
 
-function briefSection(sec) {
-  const body = h("div", { class: "b-body" });
+function briefSection(sec, n) {
+  const open = isOpen(sec);
+  const body = h("div", { class: "b-body", id: "bb-" + sec.key, hidden: !open });
   if (!sec.items.length) {
     body.append(h("button", { type: "button", class: "b-tbc", onclick: () => selectPlaceholder(sec.title) }, "To be confirmed — no supporting statement found."));
   }
   sec.items.forEach((item, i) => body.append(briefRow(sec, item, i)));
-  return h("section", { class: "b-section", "aria-labelledby": "bh-" + sec.key },
+  const toggle = h("button", { type: "button", class: "b-toggle", "aria-expanded": String(open), "aria-controls": "bb-" + sec.key, "aria-label": `${open ? "Collapse" : "Expand"} ${sec.title}`,
+    onclick: () => {
+      if (open) { collapsed.add(sec.key); expanded.delete(sec.key); } else { collapsed.delete(sec.key); expanded.add(sec.key); }
+      rerender({ focusSelector: `[data-bsec="${sec.key}"] .b-toggle` });
+    } }, icon(open ? "down" : "right"));
+  return h("section", { class: "b-section" + (open ? "" : " collapsed") + (sec.items.length ? "" : " is-empty"), id: "bs-" + sec.key, "aria-labelledby": "bh-" + sec.key, dataset: { bsec: sec.key } },
     h("div", { class: "b-head" },
-      h("h3", { id: "bh-" + sec.key }, sec.title),
-      h("span", { class: "toolbar", style: "margin:0" },
-        h("button", { type: "button", class: "btn btn-ghost btn-sm", "aria-label": `Copy section: ${sec.title}`, onclick: () => runExport("txt", sec.key, "copy") }, icon("copy"), "Copy section"),
-        h("button", { type: "button", class: "btn btn-secondary btn-sm", "aria-label": `Add requirement to ${sec.title}`, onclick: () => {
+      toggle,
+      h("h3", { id: "bh-" + sec.key }, h("span", { class: "b-num", "aria-hidden": "true" }, String(n).padStart(2, "0")), sec.title,
+        h("span", { class: "b-count" }, sec.items.length ? String(sec.items.length) : "to confirm")),
+      h("span", { class: "b-head-actions" },
+        h("button", { type: "button", class: "btn btn-ghost btn-sm", "aria-label": `Copy section: ${sec.title}`, onclick: () => runExport("txt", sec.key, "copy") }, icon("copy"), h("span", { class: "btn-text" }, "Copy")),
+        h("button", { type: "button", class: "btn btn-ghost btn-sm", "aria-label": `Add requirement to ${sec.title}`, onclick: () => {
           pushUndo();
-          sec.items.push({ id: uid("u"), item_id: null, text: "", label: "user", source: "user", quote: null, start: null, end: null, doc: null, edited: false });
-          rerender(`[data-bsec="${sec.key}"] .b-item:last-child textarea`);
-        } }, icon("plus"), "Add requirement"))),
+          const entry = { id: uid("u"), item_id: null, text: "", label: "user", source: "user", quote: null, start: null, end: null, doc: null, edited: false };
+          entry.history = [{ at: Date.now(), ...originEvent(entry) }];
+          sec.items.push(entry);
+          collapsed.delete(sec.key);
+          rerender({ focusSelector: `[data-bid="${entry.id}"] textarea` });
+        } }, icon("plus"), h("span", { class: "btn-text" }, "Add requirement")))),
     body);
 }
 
+// ------------------------------------------------------------------ outline + document
+function outline() {
+  const secs = state.brief.sections;
+  const done = secs.filter((s) => s.items.some((b) => entryStatus(b) === "client" || entryStatus(b) === "edited")).length;
+  return h("nav", { class: "brief-outline", "aria-label": "Brief sections" },
+    h("p", { class: "outline-title" }, "Sections"),
+    h("ol", { class: "outline-list", role: "list" }, secs.map((s, i) => {
+      const unresolved = s.items.filter((b) => entryStatus(b) === "unresolved").length;
+      const backed = s.items.some((b) => entryStatus(b) === "client" || entryStatus(b) === "edited");
+      return h("li", null, h("a", { href: "#bs-" + s.key, class: "outline-link" + (backed ? " is-backed" : s.items.length ? "" : " is-empty"), onclick: (e) => {
+        e.preventDefault();
+        collapsed.delete(s.key);
+        if (!s.items.length) expanded.add(s.key);
+        rerender();
+        document.getElementById("bs-" + s.key)?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
+        document.querySelector(`[data-bsec="${s.key}"] .b-toggle`)?.focus({ preventScroll: true });
+      } },
+      h("span", { class: "outline-n", "aria-hidden": "true" }, String(i + 1).padStart(2, "0")), h("span", { class: "outline-name" }, s.title),
+      h("span", { class: "outline-count" }, s.items.length ? String(s.items.length) : "–"),
+      unresolved ? h("span", { class: "sr-only" }, `, ${unresolved} unresolved`) : null));
+    })),
+    h("div", { class: "outline-progress" },
+      h("p", { class: "meta" }, `${done} of ${secs.length} sections have client-backed content`),
+      h("div", { class: "progress", role: "progressbar", "aria-label": "Sections with client-backed content", "aria-valuenow": String(done), "aria-valuemin": "0", "aria-valuemax": String(secs.length) },
+        (() => { const bar = h("span"); bar.style.width = (secs.length ? Math.round((done / secs.length) * 100) : 0) + "%"; return bar; })())));
+}
+
+function docHeader() {
+  const c = counts();
+  const entries = state.brief.sections.flatMap((s) => s.items);
+  const tally = { client: 0, edited: 0, unresolved: 0, awaiting: 0 };
+  entries.forEach((b) => { tally[entryStatus(b)] += 1; });
+  return h("header", { class: "doc-head" },
+    h("p", { class: "doc-kicker" }, "Project brief"),
+    h("p", { class: "doc-title" }, projectName()),
+    h("dl", { class: "doc-meta" },
+      h("div", null, h("dt", null, "Prepared"), h("dd", null, timeText(Date.now(), true).split(",")[0] || "Today")),
+      h("div", null, h("dt", null, "Source"), h("dd", null, state.replies.length ? `Original request + ${plural(state.replies.length, "client reply", "client replies")}` : "Original request")),
+      h("div", null, h("dt", null, "Quotes verified"), h("dd", { class: "tnum" }, `${c.verified} / ${c.quoted}`)),
+      h("div", null, h("dt", null, "Analysis"), h("dd", null, state.analysis.mode_label))),
+    h("ul", { class: "doc-legend", role: "list", "aria-label": "Entry status" },
+      [["client", "confirmed", "Client wording"], ["edited", "edited", "Edited by you"], ["unresolved", "unclear", "Unresolved"], ["awaiting", "user", "Awaiting confirmation"]].map(([k, cls, label]) =>
+        h("li", null, h("span", { class: "legend-swatch sw-" + cls, "aria-hidden": "true" }), label, h("span", { class: "legend-n" }, String(tally[k]))))));
+}
+
 export function renderBrief() {
-  const root = h("div", { "data-bsec-root": "1" });
-  root.append(h("div", { class: "toolbar" },
-    h("button", { type: "button", class: "btn btn-secondary btn-sm", id: "btn-undo", disabled: !state.undo.length, onclick: () => { if (undo()) { toast("Last change undone"); rerender(); } } }, icon("undo"), "Undo"),
-    h("button", { type: "button", class: "btn btn-secondary btn-sm", id: "btn-redo", disabled: !state.redo.length, onclick: () => { if (redo()) { toast("Change restored"); rerender(); } } }, icon("redo"), "Redo"),
-    h("span", { class: "spacer" }),
-    h("button", { type: "button", class: "btn btn-primary btn-sm", id: "btn-copy-brief", onclick: () => runExport("md", null, "copy") }, icon("copy"), "Copy brief"),
-    h("button", { type: "button", class: "btn btn-secondary btn-sm", id: "btn-download-md", onclick: () => runExport("md", null, "download") }, icon("download"), "Markdown (.md)"),
-    h("button", { type: "button", class: "btn btn-secondary btn-sm", id: "btn-download-txt", onclick: () => runExport("txt", null, "download") }, icon("download"), "Plain text (.txt)"),
-    h("button", { type: "button", class: "btn btn-secondary btn-sm", id: "btn-download-pdf", onclick: () => runExport("pdf", null, "download") }, icon("download"), "PDF (.pdf)"),
-    h("button", { type: "button", class: "btn btn-secondary btn-sm", id: "btn-download-docx", onclick: () => runExport("docx", null, "download") }, icon("download"), "Word (.docx)")));
-  root.append(h("div", { class: "brief-legend" },
-    badge("confirmed", "Client-stated"), badge("unclear"), badge("missing"), badge("user"), badge("tension"),
-    h("span", { class: "hint" }, "Only verified client statements fill factual fields. Everything else says “To be confirmed”.")));
-  state.brief.sections.forEach((sec) => {
-    const el = briefSection(sec);
-    el.dataset.bsec = sec.key;
-    root.append(el);
-  });
+  const root = h("div", { class: "brief-layout", "data-bsec-root": "1" });
+  const searching = document.activeElement === briefSearch, caret = briefSearch.selectionStart ?? briefSearch.value.length;
+  const allCollapsed = state.brief.sections.every((s) => !isOpen(s));
+  const tools = h("div", { class: "brief-progress brief-toolbar" },
+    h("div", { class: "segmented", role: "group", "aria-label": "Filter brief by status" },
+      FILTERS.map(([k, t]) => h("button", { type: "button", class: "chip", "aria-pressed": String(bFilter === k), onclick: () => { bFilter = k; rerender(); } }, t))),
+    briefSearch,
+    h("button", { type: "button", class: "btn btn-ghost btn-sm", onclick: () => {
+      state.brief.sections.forEach((s) => { if (allCollapsed) { collapsed.delete(s.key); expanded.add(s.key); } else { collapsed.add(s.key); expanded.delete(s.key); } });
+      rerender();
+    } }, allCollapsed ? "Expand all" : "Collapse all"),
+    h("p", { class: "empty", id: "brief-filter-empty", role: "status", hidden: true }));
+  const doc = h("article", { class: "doc-page", "aria-label": "Brief document" }, docHeader());
+  state.brief.sections.forEach((sec, i) => doc.append(briefSection(sec, i + 1)));
+  root.append(outline(), h("div", { class: "brief-main" }, tools, doc));
+  if (searching) requestAnimationFrame(() => { briefSearch.focus(); briefSearch.setSelectionRange(caret, caret); });
+  applyBriefFilterIn(root);
   return root;
 }
 
-// --------------------------------------------------------------- checklist
+// Filtering only hides rows on screen. Copy and export always include the whole brief.
+function applyBriefFilterIn(root) {
+  const secs = $$(".b-section", root);
+  const match = (r) => {
+    const st = bFilter === "all" || (bFilter === "must" ? r.classList.contains("imp-must") : r.classList.contains("st-" + bFilter));
+    return st && (!bQuery || ($("textarea", r)?.value || "").toLowerCase().includes(bQuery));
+  };
+  const filtering = bFilter !== "all" || !!bQuery;
+  $$(".b-item", root).forEach((r) => { r.hidden = !match(r); });
+  secs.forEach((sec) => {
+    const tbc = $(".b-tbc", sec), tbcShown = (bFilter === "all" || bFilter === "unresolved") && !bQuery;
+    if (tbc) tbc.hidden = !tbcShown;
+    const vis = $$(".b-item", sec).some((r) => !r.hidden) || (tbc && tbcShown);
+    sec.classList.toggle("f-empty", filtering && !vis);
+    if (filtering && vis) { const body = $(".b-body", sec); if (body) body.hidden = false; }
+  });
+  const empty = $("#brief-filter-empty", root);
+  if (empty) {
+    const none = secs.length && filtering && secs.every((s) => s.classList.contains("f-empty"));
+    empty.hidden = !none;
+    empty.textContent = none ? (bQuery ? `No brief entries match “${briefSearch.value.trim()}”.` : "No requirements have this status yet.") : "";
+  }
+}
+
+function applyBriefFilter() {
+  const root = $("#brief-body .brief-layout");
+  if (root) applyBriefFilterIn(root);
+}
+
+// ------------------------------------------------------------------ checklist
 function checkRow(k, index) {
   const cb = h("input", { type: "checkbox", id: "chk-" + k.id, "aria-label": `Mark “${k.name || "item"}” complete` });
   cb.checked = k.done;
-  cb.addEventListener("change", () => { pushUndo(); k.done = cb.checked; rerender(); });
-  const desc = h("input", { type: "text", class: "input", placeholder: "Add a note or description (editable)", "aria-label": `Description for ${k.name || "item"}` });
+  cb.addEventListener("change", () => { pushUndo(); k.done = cb.checked; rerender({ focusSelector: "#chk-" + k.id }); });
+  const desc = h("input", { type: "text", class: "input input-quiet", placeholder: "Add a note (optional)", "aria-label": `Note for ${k.name || "item"}` });
   desc.value = k.description;
   desc.addEventListener("focus", () => { desc._undone = false; });
   desc.addEventListener("input", () => { if (!desc._undone) { pushUndo(); desc._undone = true; } k.description = desc.value; });
   let nameEl;
   if (k.source === "user") {
-    nameEl = h("input", { type: "text", class: "input", "aria-label": "Deliverable name", placeholder: "Deliverable name" });
+    nameEl = h("input", { type: "text", class: "input input-quiet k-name-input", "aria-label": "Deliverable name", placeholder: "Deliverable name" });
     nameEl.value = k.name;
     nameEl.addEventListener("input", () => { k.name = nameEl.value; });
   } else {
     nameEl = h("span", { class: "k-name" }, k.name);
   }
   const src = k.source === "user"
-    ? h("span", { class: "meta" }, badge("user"), " Added by you — not a client statement")
-    : h("span", { class: "meta" }, badge("confirmed", "Client-stated"), " Source: “" + k.quote + "”");
+    ? h("span", { class: "meta" }, badge("user"), " not a client statement")
+    : h("span", { class: "meta" }, badge("confirmed", "Client wording"), " Source: “" + k.quote + "”");
   return h("li", { class: "k-item" + (k.done ? " done" : ""), dataset: { key: "check:" + k.id } },
     cb,
-    h("div", null, nameEl, h("div", null, src), desc),
+    h("div", { class: "k-main" }, nameEl, src, desc),
     h("div", { class: "b-controls" },
-      k.source !== "user" ? h("button", { type: "button", class: "btn btn-ghost btn-icon", "aria-label": "Show source evidence", title: "Show source evidence", onclick: () => selectAnalysisItem(itemById(k.item_id)) }, icon("target")) : null,
-      h("button", { type: "button", class: "btn btn-ghost btn-icon", "aria-label": "Delete checklist item", title: "Delete", onclick: () => { pushUndo(); state.checklist.splice(index, 1); rerender(); } }, icon("trash"))));
+      k.source !== "user" ? h("button", { type: "button", class: "btn btn-ghost btn-icon", "aria-label": "Show source evidence", "data-tip": "Show source evidence", onclick: () => selectAnalysisItem(itemById(k.item_id)) }, icon("target")) : null,
+      h("button", { type: "button", class: "btn btn-ghost btn-icon btn-danger-ghost", "aria-label": "Delete checklist item", "data-tip": "Delete", onclick: () => { pushUndo(); state.checklist.splice(index, 1); rerender(); } }, icon("trash"))));
 }
 
 export function renderChecklist() {
-  const root = h("div");
+  const root = h("section", { class: "checklist-inner", "aria-labelledby": "checklist-title" });
   const done = state.checklist.filter((k) => k.done).length;
   const total = state.checklist.length;
-  root.append(h("p", { class: "hint" }, "Built only from verified, client-stated deliverables. Missing or unclear items never appear here."));
-  root.append(h("div", { class: "toolbar", style: "margin-top:10px" },
-    h("strong", { id: "check-progress" }, `${done} of ${total} complete`),
-    h("span", { class: "spacer" }),
-    h("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: () => {
-      pushUndo();
-      state.checklist.push({ id: uid("k"), item_id: null, name: "", description: "", quote: null, done: false, source: "user" });
-      rerender(".k-item:last-child input[type=text]");
-    } }, icon("plus"), "Add deliverable")));
-  root.append(h("div", { class: "progress", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(total), "aria-valuenow": String(done), "aria-label": "Checklist progress" },
-    h("span", { style: `width:${total ? Math.round((done / total) * 100) : 0}%` })));
-  if (!total) root.append(h("p", { class: "empty" }, "No confirmed deliverables were found, so there is nothing to track yet. To be confirmed."));
-  else root.append(h("ul", { class: "items" }, state.checklist.map(checkRow)));
+  const bar = h("span");
+  bar.style.width = `${total ? Math.round((done / total) * 100) : 0}%`;
+  root.append(h("div", { class: "checklist-head" },
+    h("div", null, h("h3", { id: "checklist-title" }, "Deliverables checklist"),
+      h("p", { class: "hint" }, "Built only from verified, client-stated deliverables. Unclear or missing items never appear here.")),
+    h("strong", { id: "check-progress", class: "tnum" }, `${done} of ${total} complete`)),
+  h("div", { class: "progress", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(total), "aria-valuenow": String(done), "aria-label": "Checklist progress" }, bar));
+  if (!total) root.append(emptyState("Nothing to track yet", "No confirmed deliverables were found. Add your own, or apply the client’s reply."));
+  else root.append(h("ul", { class: "k-list", role: "list" }, state.checklist.map(checkRow)));
+  root.append(h("button", { type: "button", class: "btn btn-ghost btn-sm", onclick: () => {
+    pushUndo();
+    state.checklist.push({ id: uid("k"), item_id: null, name: "", description: "", quote: null, done: false, source: "user" });
+    rerender({ focusSelector: ".k-item:last-child input[type=text]" });
+  } }, icon("plus"), "Add deliverable"));
   return root;
 }
 
-export { questionsText, select };
+export function resetBriefUi() {
+  bFilter = "all"; bQuery = ""; briefSearch.value = "";
+  collapsed.clear(); expanded.clear();
+}

@@ -1,4 +1,5 @@
-// Session state. Nothing here is persisted: it lives in memory for this tab only.
+// Session state. Nothing here is persisted: it lives in memory for this tab only (draft.js saves a copy only
+// after the user opts in).
 export const state = {
   config: { ai_available: false, max_chars: 20000 },
   samples: [],
@@ -8,13 +9,14 @@ export const state = {
   checklist: [],
   questions: [],
   deferred: [],
-  replies: [], // {id, text}
+  replies: [], // {id, text, at}
   nextReply: 1,
   changelog: [],
   lastResult: null,
   selected: null,
   activeDoc: "request",
-  activeTab: "analysis",
+  tensionStatus: {},
+  view: "intake",
   filter: "all",
   showAll: true,
   undo: [],
@@ -27,24 +29,27 @@ export const state = {
 export function resetSession() {
   Object.assign(state, {
     text: "", analysis: null, brief: null, checklist: [], questions: [], deferred: [], replies: [], nextReply: 1,
-    changelog: [], lastResult: null, selected: null, activeDoc: "request", activeTab: "analysis", filter: "all",
+    changelog: [], lastResult: null, selected: null, activeDoc: "request", tensionStatus: {}, view: "intake", filter: "all",
     undo: [], redo: [], draftSavedAtMs: 0,
   });
 }
 
-const snapshot = () => JSON.stringify({ brief: state.brief, checklist: state.checklist, questions: state.questions, deferred: state.deferred });
+// ------------------------------------------------------------------ undo / redo
+// A snapshot holds everything the user can edit. The analysis itself only changes through a client reply,
+// which is applied as one undoable step (the reply text and the analysis are restored together).
+const UNDOABLE = ["brief", "checklist", "questions", "deferred", "analysis", "replies", "nextReply", "changelog", "lastResult", "tensionStatus"];
+const snapshot = () => JSON.stringify(Object.fromEntries(UNDOABLE.map((k) => [k, state[k]])));
 
 function restore(json) {
   const s = JSON.parse(json);
-  state.brief = s.brief;
-  state.checklist = s.checklist;
-  state.questions = s.questions;
-  state.deferred = s.deferred || [];
+  UNDOABLE.forEach((k) => { if (k in s) state[k] = s[k]; });
+  state.deferred = state.deferred || [];
+  if (state.activeDoc !== "request" && !state.replies.some((r) => r.id === state.activeDoc)) state.activeDoc = "request";
 }
 
 export function pushUndo() {
   state.undo.push(snapshot());
-  if (state.undo.length > 60) state.undo.shift();
+  if (state.undo.length > 80) state.undo.shift();
   state.redo = [];
 }
 
@@ -62,8 +67,31 @@ export function redo() {
   return true;
 }
 
+// ------------------------------------------------------------------ lookups
 export function itemById(id) {
   return state.analysis ? state.analysis.items.find((i) => i.id === id) : undefined;
+}
+
+export function briefEntryById(id) {
+  if (!state.brief) return undefined;
+  for (const s of state.brief.sections) {
+    const found = s.items.find((b) => b.id === id);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+export function briefEntryForItem(itemId) {
+  if (!state.brief || !itemId) return undefined;
+  for (const s of state.brief.sections) {
+    const found = s.items.find((b) => b.item_id === itemId);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+export function sectionOf(entry) {
+  return state.brief ? state.brief.sections.find((s) => s.items.includes(entry)) : undefined;
 }
 
 export function docText(docId) {
@@ -73,7 +101,7 @@ export function docText(docId) {
 }
 
 export function docLabel(docId) {
-  return docId === "request" ? "Original request" : "Client reply " + docId.replace("reply-", "");
+  return docId === "request" ? "Original request" : "Client reply " + String(docId || "").replace("reply-", "");
 }
 
 export function counts() {
@@ -92,4 +120,52 @@ let seq = 0;
 export function uid(prefix) {
   seq += 1;
   return `${prefix}-${Date.now().toString(36)}${seq}`;
+}
+
+// ------------------------------------------------------------------ requirement status
+// The four states the editor keeps visually distinct. Only an unedited, verified client quotation is
+// "client wording"; anything the user changed or added is labelled as theirs, never as client-approved.
+export function entryStatus(b) {
+  if (b.label === "user" || b.source === "user") return "awaiting";
+  if (b.label === "unclear" || b.label === "missing" || b.label === "tension") return "unresolved";
+  if (b.verified === false) return "awaiting";
+  return b.edited ? "edited" : "client";
+}
+
+export const STATUS_TEXT = {
+  client: "Client wording",
+  edited: "Edited by you",
+  unresolved: "Unresolved",
+  awaiting: "Awaiting confirmation",
+};
+
+// ------------------------------------------------------------------ per-requirement history
+// Events are kept on the brief entry itself, so they travel with it when it is moved, survive undo/redo
+// and are saved with an opted-in draft. `by` is who made the change: "client" (a verified quotation in a
+// reply), "you" (an edit in this tab) or "analysis" (what was extracted from the original request).
+export function logEvent(entry, event) {
+  if (!entry) return;
+  if (!Array.isArray(entry.history)) entry.history = [];
+  entry.history.push({ at: Date.now(), ...event });
+  if (entry.history.length > 60) entry.history.splice(1, entry.history.length - 60); // keep the first (origin) event
+}
+
+export function originEvent(entry) {
+  if (entry.source === "user" || entry.label === "user") return { type: "added", by: "you", to: entry.text };
+  return {
+    type: "extracted", by: "analysis", to: entry.text, quote: entry.quote || null, doc: entry.doc || null,
+    start: entry.start ?? null, end: entry.end ?? null,
+  };
+}
+
+// Gives every entry of a freshly generated brief its first history event, once.
+export function seedHistory(brief, at = Date.now()) {
+  if (!brief) return;
+  brief.sections.forEach((s) => s.items.forEach((b) => {
+    if (!Array.isArray(b.history) || !b.history.length) b.history = [{ at, ...originEvent(b) }];
+  }));
+}
+
+export function viewIsAvailable(view) {
+  return view === "intake" || Boolean(state.analysis);
 }

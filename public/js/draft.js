@@ -57,10 +57,19 @@ export function buildSnapshot(state, now = Date.now()) {
     replies: state.replies || [],
     nextReply: Number(state.nextReply) || 1,
     changelog: state.changelog || [],
-    lastResult: state.lastResult || null,
+    lastResult: compactResult(state.lastResult),
+    tensionStatus: isObject(state.tensionStatus) ? state.tensionStatus : {},
     activeDoc: state.activeDoc || "request",
-    activeTab: state.activeTab || "analysis",
+    view: state.view || state.activeTab || "analysis",
   };
+}
+
+// The last reply result is only needed to show "what changed"; its copy of the whole analysis duplicates
+// `analysis` above, so it is not stored.
+function compactResult(result) {
+  if (!isObject(result)) return null;
+  const { analysis, reply_verification, signal_verification, brief_ops, ...rest } = result;
+  return rest;
 }
 
 export function isValidDraft(draft) {
@@ -185,8 +194,11 @@ export function applyDraft(state, draft) {
   state.nextReply = Number(draft.nextReply) || 1;
   state.changelog = draft.changelog;
   state.lastResult = draft.lastResult || null;
+  state.tensionStatus = isObject(draft.tensionStatus) ? draft.tensionStatus : {};
   state.activeDoc = typeof draft.activeDoc === "string" ? draft.activeDoc : "request";
-  state.activeTab = typeof draft.activeTab === "string" ? draft.activeTab : "analysis";
+  const view = typeof draft.view === "string" ? draft.view : typeof draft.activeTab === "string" ? draft.activeTab : "analysis";
+  state.view = view;
+  state.activeTab = view; // drafts saved before views existed used this name
   state.draftSavedAtMs = savedAtMs(draft);
   return true;
 }

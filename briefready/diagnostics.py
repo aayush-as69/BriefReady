@@ -11,7 +11,8 @@ import time
 from . import MAX_BODY_BYTES, MAX_CHARS, __version__
 
 PUBLIC_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "public")
-REQUIRED_FILES = ("index.html", "landing.html", "js/main.js", "js/api.js", "css/styles.css", "css/theme.css")
+REQUIRED_FILES = ("index.html", "landing.html", "js/main.js", "js/api.js", "css/tokens.css", "css/components.css", "css/app.css",
+                  "img/briefready-mark.png")
 
 # A fixed request with known answers: if these are not found, the engine is not working as shipped.
 SELF_TEST_TEXT = "I need a 5-page website for my bakery by 10 March 2027. Budget is $2,000. Something modern."

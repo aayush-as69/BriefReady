@@ -3,11 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>BriefReady — From vague message to honest brief</title>
+  <title>BriefReady — Workspace</title>
   <meta name="description" content="Paste a client request. BriefReady separates what was clearly stated, what is vague and what is missing, then builds an honest, editable project brief.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f5eff'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="/css/styles.css">
-  <link rel="stylesheet" href="/css/theme.css">
+  <meta name="theme-color" content="#f5f3ee">
+  <link rel="icon" type="image/png" href="/img/favicon.png">
+  <link rel="preload" href="/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/newsreader-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/app.css">
   <script type="module" src="/js/main.js"></script>
   <script nomodule src="/js/legacy.js"></script>
 </head>
@@ -15,122 +19,221 @@
   <a class="skip-link" href="#main">Skip to main content</a>
   <noscript><p class="legacy-note">BriefReady needs JavaScript to analyse requests. Please turn it on for this page; nothing is sent anywhere else.</p></noscript>
 
-  <header class="topbar">
+  <header class="appbar">
     <a class="brand" href="/" aria-label="BriefReady home">
-      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" /><path d="M9 16.5l4.5 4.5L23 11" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <div>
-        <span class="brand-name">Brief<b>Ready</b></span>
-        <span class="brand-tag">From vague message to honest brief.</span>
-      </div></a>
-    <div class="topbar-actions">
-      <nav class="topnav" aria-label="Sections">
-        <button type="button" data-nav="analysis">Analysis</button><button type="button" data-nav="brief">Project brief</button><button type="button" data-nav="questions">Questions</button><button type="button" data-nav="reply">Client reply</button>
-      </nav>
-      <span class="nav-note">Private by default</span>
-      <button id="new-analysis" class="btn btn-secondary" type="button">New analysis</button>
+      <img class="brand-mark" src="/img/briefready-mark.png" alt="" width="28" height="29">
+      <span class="brand-name">BriefReady</span>
+    </a>
+    <div class="appbar-project" id="project-bar">
+      <span class="appbar-sep" aria-hidden="true"></span>
+      <span class="project-title" id="project-title">New brief</span>
+      <span class="save-state" id="save-state" role="status" aria-live="polite"><span class="save-dot" aria-hidden="true"></span><span id="save-state-text">Not saved — this tab only</span></span>
+    </div>
+    <div class="appbar-actions">
+      <button id="btn-undo" class="btn btn-ghost btn-icon-text" type="button" disabled title="Undo (Ctrl+Z)" aria-keyshortcuts="Control+Z"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span class="btn-text">Undo</span></button>
+      <button id="btn-redo" class="btn btn-ghost btn-icon-text" type="button" disabled title="Redo (Ctrl+Shift+Z)" aria-keyshortcuts="Control+Shift+Z"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg><span class="btn-text">Redo</span></button>
+      <span class="appbar-divider" aria-hidden="true"></span>
+      <button id="btn-evidence" class="btn btn-secondary btn-evidence" type="button" aria-controls="evidence-rail" aria-expanded="false" hidden>Evidence</button>
+      <button id="btn-present" class="btn btn-secondary" type="button" hidden title="Walk the client through the brief, full screen (P)">Present</button>
+      <div class="menu-wrap" id="export-menu-wrap" hidden>
+        <button id="btn-export" class="btn btn-primary" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="export-menu">Export<svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+        <div class="menu" id="export-menu" role="menu" aria-label="Export the brief" hidden>
+          <p class="menu-label" role="presentation">Copy</p>
+          <button id="btn-copy-brief" type="button" role="menuitem" class="menu-item">Copy brief as Markdown</button>
+          <p class="menu-label" role="presentation">Download</p>
+          <button id="btn-download-pdf" type="button" role="menuitem" class="menu-item">PDF document<span class="menu-hint">.pdf</span></button>
+          <button id="btn-download-docx" type="button" role="menuitem" class="menu-item">Word document<span class="menu-hint">.docx</span></button>
+          <button id="btn-download-md" type="button" role="menuitem" class="menu-item">Markdown<span class="menu-hint">.md</span></button>
+          <button id="btn-download-txt" type="button" role="menuitem" class="menu-item">Plain text<span class="menu-hint">.txt</span></button>
+          <span class="menu-sep" role="presentation"></span>
+          <button id="btn-print" type="button" role="menuitem" class="menu-item">Print or save as PDF…</button>
+        </div>
+      </div>
     </div>
   </header>
 
+  <nav class="sidebar" id="sidebar" aria-label="Workspace">
+    <div class="sidebar-head">
+      <button id="new-analysis" class="btn btn-secondary btn-block" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New analysis</button>
+    </div>
+    <ul class="nav-list" role="list">
+      <li><button type="button" class="nav-link" data-view-link="intake" aria-current="page"><span class="nav-ic" aria-hidden="true">01</span><span class="nav-label">Client request</span><span class="nav-count" data-count="intake"></span></button></li>
+      <li><button type="button" class="nav-link" data-view-link="analysis" disabled><span class="nav-ic" aria-hidden="true">02</span><span class="nav-label">Analysis</span><span class="nav-count" data-count="analysis"></span></button></li>
+      <li><button type="button" class="nav-link" data-view-link="brief" disabled><span class="nav-ic" aria-hidden="true">03</span><span class="nav-label">Brief</span><span class="nav-count" data-count="brief"></span></button></li>
+      <li><button type="button" class="nav-link" data-view-link="questions" disabled><span class="nav-ic" aria-hidden="true">04</span><span class="nav-label">Questions</span><span class="nav-count" data-count="questions"></span></button></li>
+      <li><button type="button" class="nav-link" data-view-link="reply" disabled><span class="nav-ic" aria-hidden="true">05</span><span class="nav-label">Client replies</span><span class="nav-count" data-count="reply"></span></button></li>
+      <li><button type="button" class="nav-link" data-view-link="history" disabled><span class="nav-ic" aria-hidden="true">06</span><span class="nav-label">History</span><span class="nav-count" data-count="history"></span></button></li>
+    </ul>
+    <div class="sidebar-foot">
+      <p class="sidebar-note"><strong>Private by default.</strong> Text is analysed in memory on the server this page came from and is never stored there.</p>
+      <button type="button" class="btn btn-ghost btn-sm" id="btn-shortcuts" aria-haspopup="dialog">Keyboard shortcuts<kbd>?</kbd></button>
+    </div>
+  </nav>
+
   <main id="main" tabindex="-1">
-    <section id="draft-recovery" class="container draft-banner" aria-labelledby="draft-recovery-title" hidden>
-      <div class="card draft-recovery-card">
-        <div>
-          <p class="eyebrow">Saved in this browser</p>
-          <h2 id="draft-recovery-title">Recover your last draft?</h2>
-          <p id="draft-recovery-meta" class="hint"></p>
-        </div>
-        <div class="actions">
-          <button id="btn-draft-restore" class="btn btn-primary" type="button">Restore draft</button>
-          <button id="btn-draft-discard" class="btn btn-secondary" type="button">Discard draft</button>
-        </div>
+    <section id="draft-recovery" class="recovery" aria-labelledby="draft-recovery-title" hidden>
+      <div class="recovery-body">
+        <p class="eyebrow">Saved in this browser</p>
+        <h2 id="draft-recovery-title">Recover your last draft?</h2>
+        <p id="draft-recovery-meta" class="hint"></p>
+      </div>
+      <div class="actions">
+        <button id="btn-draft-restore" class="btn btn-primary" type="button">Restore draft</button>
+        <button id="btn-draft-discard" class="btn btn-secondary" type="button">Discard draft</button>
       </div>
     </section>
 
-    <!-- STEP 1: PASTE -->
-    <section id="input-view" class="container" aria-labelledby="input-title">
-      <div class="intro">
-        <p class="eyebrow">Project intake / Document intelligence</p>
-        <aside class="side-note"><strong>Clarity, not guesswork</strong><span>Rules-only analysis · quotes verified before use</span></aside>
-        <h1 id="input-title">Get clear on what was actually requested.</h1>
-        <p class="lead">Turn a message into a brief you can stand behind. Every fact stays tied to the client’s words — anything else stays open.</p>
-      </div>
+    <!-- 01 CLIENT REQUEST -->
+    <section id="input-view" class="view view-intake" aria-labelledby="input-title">
+      <header class="view-head intake-head">
+        <p class="eyebrow">Step 01 · Client request</p>
+        <h1 id="input-title">What did the client actually ask for?</h1>
+        <p class="lead">Paste the message exactly as you received it. BriefReady keeps the wording intact, ties every confirmed fact to the client’s words, and turns the gaps into questions.</p>
+      </header>
 
-      <form id="input-form" class="card input-card" novalidate>
-        <div class="card-head"><span class="num-badge">01</span><div><h2>Start with the original request</h2><p>Paste the message as you received it. We’ll keep the wording intact.</p></div></div>
-        <div class="sample-row"><label for="sample-select">Or start with a sample</label><select id="sample-select" class="select"><option value="">Choose an example…</option></select><span class="privacy-pill">Not stored · no AI required</span></div>
-        <label for="request-text" class="field-label">Client request</label>
-        <textarea id="request-text" class="textarea" rows="5" spellcheck="false" aria-describedby="char-count input-error input-hint" placeholder="Paste a WhatsApp message, email or brief here… For example: “I need a modern website for my bakery, quickly.”"></textarea>
-        <div class="field-row">
-          <p id="input-hint" class="hint">Nothing you paste is stored on the server. Your analysis lives in this browser tab only; draft recovery is off.</p>
-          <p id="char-count" class="counter" aria-live="polite">0 / 20,000</p>
-        </div>
-        <p id="input-error" class="error" role="alert" hidden></p>
-        <div class="draft-box">
-          <div class="draft-box-head">
-            <label class="switch" for="draft-consent"><input type="checkbox" id="draft-consent"> Save my work in this browser</label>
-            <span class="privacy-pill">Local only</span>
+      <div class="intake-grid">
+        <form id="input-form" class="intake-form" novalidate>
+          <div class="field-head">
+            <label for="request-text" class="field-label">Client message</label>
+            <div class="sample-row">
+              <label for="sample-select" class="sr-only">Start from an example</label>
+              <select id="sample-select" class="select-sm"><option value="">Start from an example…</option></select>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-upload" aria-describedby="upload-hint">Upload file</button>
+              <input type="file" id="file-input" accept=".txt,.md,.eml,.docx" hidden aria-label="Upload a .txt, .md, .eml or .docx file">
+            </div>
           </div>
-          <p id="draft-help" class="hint">Off by default. When on, the request, brief and answers are saved in this browser’s local storage so you can recover them after a refresh or accidental tab close. They are never sent to a BriefReady server. Local storage is not encrypted.</p>
-          <p id="draft-status" class="hint">Draft recovery is off.</p>
-          <div class="actions draft-actions">
+          <div class="dropzone" id="dropzone">
+            <textarea id="request-text" class="textarea textarea-doc" rows="12" spellcheck="false" aria-describedby="char-count input-error input-hint" placeholder="Paste a WhatsApp message, an email or an existing brief…"></textarea>
+            <p class="drop-hint" aria-hidden="true">Drop a .txt, .md, .eml or .docx file to read it</p>
+          </div>
+          <p id="upload-hint" class="hint upload-hint">Files: .txt, .md, .eml or .docx up to 1 MB. Read in memory on the server, never stored. You review the text before anything is analysed.</p>
+          <div class="field-row">
+            <p id="input-hint" class="hint">Nothing you paste is stored on the server. Your analysis lives in this browser tab only; draft recovery is off.</p>
+            <p id="char-count" class="counter" aria-live="polite">0 / 20,000</p>
+          </div>
+          <p id="input-error" class="error" role="alert" hidden></p>
+          <div id="ai-option" class="ai-option" hidden>
+            <label for="use-ai"><input type="checkbox" id="use-ai"> Also ask Claude for suggestions <span class="hint">(optional — contact details are masked first, and every suggestion must pass exact quote verification)</span></label>
+          </div>
+          <div class="actions intake-actions">
+            <button id="btn-analyze" class="btn btn-primary btn-lg" type="submit"><span class="btn-label">Analyse request</span><kbd class="kbd-on-primary" aria-hidden="true">Ctrl ↵</kbd></button>
+            <button id="btn-clear" class="btn btn-ghost" type="button">Clear text</button>
+          </div>
+        </form>
+
+        <aside class="intake-side" aria-label="How analysis and storage work">
+          <section class="side-block" id="continue-block" hidden aria-labelledby="continue-title">
+            <h2 id="continue-title" class="side-title">Current brief</h2>
+            <p class="hint" id="continue-meta"></p>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-back">Back to the analysis</button>
+          </section>
+          <section class="side-block" aria-labelledby="draft-title">
+            <h2 id="draft-title" class="side-title">Draft recovery</h2>
+            <label class="switch" for="draft-consent"><input type="checkbox" id="draft-consent" role="switch"><span class="switch-track" aria-hidden="true"></span><span>Save my work in this browser</span></label>
+            <p id="draft-help" class="hint">Off by default. When on, the request, brief and answers are saved in this browser’s local storage so you can recover them after a refresh or accidental tab close. They are never sent to a BriefReady server. Local storage is not encrypted.</p>
+            <p id="draft-status" class="hint draft-status">Draft recovery is off.</p>
             <button id="btn-draft-clear" class="btn btn-ghost btn-sm" type="button">Clear saved draft</button>
-          </div>
-        </div>
-        <div id="ai-option" class="ai-option" hidden>
-          <label for="use-ai"><input type="checkbox" id="use-ai"> Also ask Claude for suggestions <span class="hint">(optional — contact details are masked first, and every suggestion must pass exact quote verification)</span></label>
-        </div>
-        <div class="actions">
-          <button id="btn-analyze" class="btn btn-primary" type="submit"><span class="btn-label">Analyse request</span></button>
-          <button id="btn-clear" class="btn btn-ghost" type="button">Clear text</button>
-        </div>
-      </form>
+          </section>
+          <section class="side-block" aria-labelledby="rules-title">
+            <h2 id="rules-title" class="side-title">How the analysis decides</h2>
+            <dl class="rules">
+              <div><dt><span class="tag tag-confirmed">Confirmed</span></dt><dd>Stated explicitly. Backed by an exact quotation that is checked against your text.</dd></div>
+              <div><dt><span class="tag tag-unclear">Unclear</span></dt><dd>Mentioned but undefined, such as “modern” or “soon”. It stays unclear until the client says more.</dd></div>
+              <div><dt><span class="tag tag-missing">Missing</span></dt><dd>A decision the message never mentions. It never gets an invented quote.</dd></div>
+              <div><dt><span class="tag tag-conflict">Conflict</span></dt><dd>Two statements that pull against each other, both quoted.</dd></div>
+            </dl>
+          </section>
+        </aside>
+      </div>
     </section>
 
-    <!-- STEPS 3-8: WORKSPACE -->
-    <section id="workspace" class="container wide" aria-label="Analysis workspace" hidden>
-      <div class="ws-head">
-        <div><p class="eyebrow">Analysis workspace</p><h2>What the message actually says</h2><p class="ws-sub">Confirmed facts, vague language, and open decisions — each kept distinct.</p></div>
-        <div class="ws-badges"><span id="mode-badge" class="badge badge-mode"></span><span id="verify-counter" class="verify-counter"></span></div>
-      </div>
-      <div id="stats-strip" class="stats-strip" aria-label="Summary"></div>
-      <div id="warnings" role="alert"></div><p id="mode-note" hidden></p><span id="count-chips" hidden></span><button id="btn-edit-request" type="button" hidden>Edit request</button>
+    <!-- WORKSPACE -->
+    <div id="workspace" class="workspace" hidden>
+      <div class="ws-main">
+        <!-- 02 ANALYSIS -->
+        <section id="view-analysis" class="view" data-view="analysis" aria-labelledby="analysis-title">
+          <header class="view-head">
+            <div class="view-head-row">
+              <div>
+                <p class="eyebrow">Step 02 · Analysis</p>
+                <h2 id="analysis-title" class="view-title">What the message actually says</h2>
+              </div>
+              <div class="view-head-meta"><span id="mode-badge" class="pill pill-mode"></span><span id="verify-counter" class="pill pill-verify"></span></div>
+            </div>
+            <p id="mode-note" class="hint mode-note"></p>
+            <div id="warnings"></div>
+          </header>
+          <div id="stats-strip" class="summary" aria-label="Summary of the analysis"></div>
+          <div id="next-action" class="next-action" hidden></div>
+          <section id="sec-tensions" class="register-group group-conflict" aria-labelledby="tensions-title" hidden>
+            <h3 class="group-title" id="tensions-title"><span class="tag tag-conflict">Conflicts</span>Statements that pull against each other</h3>
+            <div id="tensions-body"></div>
+          </section>
+          <section id="sec-register" class="register" aria-label="Requirements found in the message"></section>
+          <section id="sec-top-questions" class="register-group" aria-labelledby="top-q-title"></section>
+        </section>
 
-      <div class="split">
-        <section class="panel source-panel" aria-labelledby="source-title">
-          <div class="panel-head">
-            <h2><span class="num-badge">02</span><span id="source-title">Original request</span></h2>
-            <label class="switch" for="toggle-highlights"><input type="checkbox" id="toggle-highlights" checked> Show all highlights</label>
+        <!-- 03 BRIEF -->
+        <section id="view-brief" class="view view-doc" data-view="brief" aria-labelledby="brief-title" hidden>
+          <header class="view-head">
+            <p class="eyebrow">Step 03 · Brief</p>
+            <h2 id="brief-title" class="view-title">Project brief</h2>
+            <p class="view-sub">Client wording stays tied to its source. Your edits and additions are labelled as yours.</p>
+          </header>
+          <div id="sec-brief">
+            <div id="brief-body"></div>
+            <div id="checklist-body" class="checklist"></div>
+          </div>
+        </section>
+
+        <!-- 04 QUESTIONS -->
+        <section id="view-questions" class="view" data-view="questions" aria-labelledby="questions-title" hidden>
+          <header class="view-head">
+            <p class="eyebrow">Step 04 · Questions</p>
+            <h2 id="questions-title" class="view-title">Questions for your client</h2>
+            <p class="view-sub">Grouped by the decision they unblock, most important first. Edit, reorder and resolve them before you send.</p>
+          </header>
+          <div id="sec-questions"><div id="questions-body"></div></div>
+        </section>
+
+        <!-- 05 CLIENT REPLIES -->
+        <section id="view-reply" class="view" data-view="reply" aria-labelledby="reply-title" hidden>
+          <header class="view-head">
+            <p class="eyebrow">Step 05 · Client replies</p>
+            <h2 id="reply-title" class="view-title">Apply the client’s answer</h2>
+            <p class="view-sub">Paste the reply and review every proposed change before it touches the brief. Nothing changes silently.</p>
+          </header>
+          <div id="sec-reply"><div id="reply-body"></div></div>
+        </section>
+
+        <!-- 06 HISTORY -->
+        <section id="view-history" class="view" data-view="history" aria-labelledby="history-title" hidden>
+          <header class="view-head">
+            <p class="eyebrow">Step 06 · History</p>
+            <h2 id="history-title" class="view-title">How this brief changed</h2>
+            <p class="view-sub">Every requirement keeps its own history: what was extracted, what you edited and what the client changed. It lives in this tab only.</p>
+          </header>
+          <div id="history-body"></div>
+          <div id="log-body"></div>
+        </section>
+      </div>
+
+      <aside id="evidence-rail" class="rail" aria-labelledby="rail-title">
+        <div class="rail-head">
+          <h2 id="rail-title" class="rail-title">Source &amp; evidence</h2>
+          <button type="button" class="btn btn-ghost btn-sm rail-close" id="btn-rail-close" aria-label="Close evidence panel">Close</button>
+        </div>
+        <section class="source-panel" aria-labelledby="source-title">
+          <div class="source-head">
+            <h3 id="source-title" class="source-title">Original request</h3>
+            <label class="switch switch-sm" for="toggle-highlights"><input type="checkbox" id="toggle-highlights" role="switch" checked><span class="switch-track" aria-hidden="true"></span><span>Highlights</span></label>
           </div>
           <div id="doc-tabs" class="doc-tabs" role="group" aria-label="Source documents"></div>
           <div id="source-text" class="source-text" tabindex="0" role="region" aria-label="Source text with highlighted evidence"></div>
-          <div id="inspector" class="inspector" aria-live="polite">
-            <h3 class="inspector-title">Evidence inspector</h3>
-            <p class="hint">Select any item, brief entry or highlighted phrase to see its exact quotation, classification and verification status.</p>
-          </div>
         </section>
-        <section class="panel register-panel" aria-label="Decision register">
-          <div class="panel-head"><h2><span class="num-badge">03</span>Decision register</h2><span class="hint">Only checked quotations can be confirmed.</span></div>
-          <div id="sec-register" class="reg-body"></div>
-        </section>
-      </div>
-
-      <section id="sec-tensions" class="panel sec" hidden>
-        <div class="sec-head"><span class="num-badge">!</span><div><p class="sec-eyebrow">Advisory</p><h2>Potential tensions</h2><p class="sec-sub">Signals worth a conversation — never confirmed requirements.</p></div></div>
-        <div id="tensions-body"></div>
-      </section>
-      <section id="sec-brief" class="panel sec">
-        <div class="sec-head"><span class="num-badge">04</span><div><p class="sec-eyebrow">Editable document</p><h2>Project brief</h2><p class="sec-sub">Verified facts stay source-backed. Your edits are labelled separately.</p></div></div>
-        <div id="brief-body"></div><div id="checklist-body" class="sub-block"></div>
-      </section>
-      <section id="sec-questions" class="panel sec">
-        <div class="sec-head"><span class="num-badge">05</span><div><p class="sec-eyebrow">Prioritised clarifications</p><h2>Questions for your client</h2><p class="sec-sub">Blocking decisions first. Edit freely before sending.</p></div></div>
-        <div id="questions-body"></div>
-      </section>
-      <section id="sec-reply" class="panel sec">
-        <div class="sec-head"><span class="num-badge">06</span><div><p class="sec-eyebrow">Answer-back loop</p><h2>When the client replies</h2><p class="sec-sub">Paste their answer. Only directly answered decisions can move to Confirmed.</p></div></div>
-        <div id="reply-body"></div><div id="log-body" class="sub-block"></div>
-      </section>
-    </section>
+        <section id="inspector" class="inspector" aria-live="polite" aria-label="Evidence inspector"></section>
+      </aside>
+    </div>
   </main>
 
   <footer class="footer">

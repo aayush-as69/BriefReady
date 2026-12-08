@@ -226,9 +226,9 @@ def apply_reply(docs, analysis, reply_doc_id, reply_text):
     removed = set()  # ids withdrawn by a retraction (kept only in ``retracted``)
     used = set()
 
-    def log(item, prev, reason):
+    def log(item, prev, reason, change_type):
         changes.append({
-            "at": _now(), "item_id": item["id"], "category": item["category"],
+            "at": _now(), "item_id": item["id"], "category": item["category"], "change_type": change_type,
             "category_label": taxonomy.label_for(item["category"]),
             "previous_label": prev["label"] if prev else None, "new_label": item["label"],
             "previous_value": _value_text(prev) if prev else None, "new_value": item.get("quote"),
@@ -239,13 +239,13 @@ def apply_reply(docs, analysis, reply_doc_id, reply_text):
         })
         return changes[-1]
 
-    def review(ans, reason):
+    def review(ans, reason, kind="conflict"):
         blocked.add((ans["start"], ans["end"]))
-        unmatched.append({"quote": ans["quote"], "start": ans["start"], "end": ans["end"],
-                          "category_label": taxonomy.label_for(ans["category"]), "label": ans["label"],
-                          "review": True, "reason": reason})
+        unmatched.append({"quote": ans["quote"], "start": ans["start"], "end": ans["end"], "doc": reply_doc_id,
+                          "category": ans["category"], "category_label": taxonomy.label_for(ans["category"]), "label": ans["label"],
+                          "review": True, "kind": kind, "reason": reason})
 
-    def retract(target, sig, reason):
+    def retract(target, sig, reason, change_type="retracted"):
         """Withdraw ``target`` without deleting its evidence; reopen the decision only if nothing else answers it."""
         prev = dict(target)
         retracted.append({
@@ -275,7 +275,7 @@ def apply_reply(docs, analysis, reply_doc_id, reply_text):
             by_id[target["id"]] = new
             note = " The decision is open again; no replacement was assumed."
         entry = log({"id": target["id"], "category": target["category"], "label": "retracted", "quote": sig["quote"],
-                     "start": sig["start"], "end": sig["end"], "doc": sig["doc"]}, prev, reason + note)
+                     "start": sig["start"], "end": sig["end"], "doc": sig["doc"]}, prev, reason + note, change_type)
         entry["new_value"] = None
 
     # 1. Retractions come first: a later replacement in the same reply can then
@@ -283,8 +283,9 @@ def apply_reply(docs, analysis, reply_doc_id, reply_text):
     for sig in retractions:
         target = _match_retraction_target(sig, list(by_id.values()))
         if target is None:
-            unmatched.append({"quote": sig["quote"], "start": sig["start"], "end": sig["end"],
-                              "category_label": "Retraction", "label": "confirmed", "review": True,
+            unmatched.append({"quote": sig["quote"], "start": sig["start"], "end": sig["end"], "doc": reply_doc_id,
+                              "category": None, "category_label": "Retraction", "label": "confirmed", "review": True,
+                              "kind": "ambiguous_retraction",
                               "reason": "This retraction did not clearly name an earlier statement, so nothing was withdrawn. "
                                         "Check with the client which requirement they mean."})
             continue
@@ -298,7 +299,8 @@ def apply_reply(docs, analysis, reply_doc_id, reply_text):
         if target is None:
             continue
         blocked.add((ans["start"], ans["end"]))
-        retract(target, ans, "The client said this is not needed. The original quotation is kept in the retraction record.")
+        retract(target, ans, "The client said this is not needed. The original quotation is kept in the retraction record.",
+                "removed")
 
     # 2. An explicit correction replaces a statement that was already Confirmed.
     #    Without a correction cue it stays unmatched (never silently rewritten).
@@ -321,9 +323,9 @@ def apply_reply(docs, analysis, reply_doc_id, reply_text):
                 targets = [scored[0][1]]
             else:
                 blocked.add((ans["start"], ans["end"]))
-                unmatched.append({"quote": ans["quote"], "start": ans["start"], "end": ans["end"],
-                                  "category_label": taxonomy.label_for(ans["category"]), "label": ans["label"],
-                                  "review": True,
+                unmatched.append({"quote": ans["quote"], "start": ans["start"], "end": ans["end"], "doc": reply_doc_id,
+                                  "category": ans["category"], "category_label": taxonomy.label_for(ans["category"]),
+                                  "label": ans["label"], "review": True, "kind": "ambiguous_correction",
                                   "reason": "The correction could refer to more than one earlier statement, so it was not applied. "
                                             "Check with the client which one they mean."})
                 continue
@@ -349,7 +351,8 @@ def apply_reply(docs, analysis, reply_doc_id, reply_text):
         by_id[target["id"]] = new
         candidates = [i for i in candidates if i["id"] != target["id"]] + [new]
         used.add(target["id"])
-        log(new, prev, "The client explicitly corrected an earlier statement; the new quotation was verified against the reply.")
+        log(new, prev, "The client explicitly corrected an earlier statement; the new quotation was verified against the reply.",
+            "corrected")
 
     # 3. Answers resolve decisions that are still Missing or Unclear.
     unresolved = [i for i in by_id.values() if i["label"] in ("missing", "unclear")]
@@ -379,21 +382,25 @@ def apply_reply(docs, analysis, reply_doc_id, reply_text):
             for k in ("explanation", "why_it_matters", "question", "priority"):
                 new[k] = ans.get(k) or target.get(k)
             reason = "The client replied, but the answer is still vague, so the decision is Unclear rather than Missing."
+            change_type = "still_unclear"
         else:
             for k in ("explanation", "question"):
                 new.pop(k, None)
             if ans.get("kind") in ("negative", "exclusion"):
                 reason = "The client gave an explicit negative answer; the quotation was verified against the reply."
+                change_type = "negative"
             elif prev["label"] == "missing":
                 reason = "The client explicitly answered this decision; the quotation was verified against the reply."
+                change_type = "answered"
             else:
                 reason = "The client replaced a vague statement with an explicit, verified answer."
+                change_type = "clarified"
         if ans.get("must_contain"):
             new["must_contain"] = ans["must_contain"]
         else:
             new.pop("must_contain", None)
         by_id[target["id"]] = new
-        log(new, prev, reason)
+        log(new, prev, reason, change_type)
 
     # 4. Further explicit answers in a category that was answered become new items.
     answered_cats = {by_id[i]["category"] for i in used if i in by_id and by_id[i]["label"] == "confirmed"}
@@ -410,7 +417,7 @@ def apply_reply(docs, analysis, reply_doc_id, reply_text):
         new = dict(ans)
         new.update({"id": "c%d" % counters["c"], "source": "answer", "category_label": taxonomy.label_for(ans["category"])})
         by_id[new["id"]] = new
-        log(new, None, "Additional explicit answer in a category the client was asked about.")
+        log(new, None, "Additional explicit answer in a category the client was asked about.", "added")
 
     applied = {(c["quote"], c["doc"]) for c in changes}
     for a in answers:
@@ -418,14 +425,16 @@ def apply_reply(docs, analysis, reply_doc_id, reply_text):
             continue
         if (a["start"], a["end"]) in blocked:
             continue
-        unmatched.append({"quote": a["quote"], "start": a["start"], "end": a["end"],
-                          "category_label": taxonomy.label_for(a["category"]), "label": a["label"],
+        unmatched.append({"quote": a["quote"], "start": a["start"], "end": a["end"], "doc": reply_doc_id,
+                          "category": a["category"], "category_label": taxonomy.label_for(a["category"]), "label": a["label"],
+                          "kind": "unmatched", "section": brief_mod.section_for(a),
                           "reason": "This statement did not resolve an open decision, so it was not applied."})
     for a in superseded:
         if (a["quote"], a["doc"]) in applied:
             continue
-        unmatched.append({"quote": a["quote"], "start": a["start"], "end": a["end"],
-                          "category_label": taxonomy.label_for(a["category"]), "label": a["label"],
+        unmatched.append({"quote": a["quote"], "start": a["start"], "end": a["end"], "doc": reply_doc_id,
+                          "category": a["category"], "category_label": taxonomy.label_for(a["category"]), "label": a["label"],
+                          "kind": "superseded",
                           "reason": "This looks like the old value in a correction, so it was not applied."})
 
     new_items = [by_id.get(i["id"], i) for i in items if i["id"] not in removed] + [v for k, v in by_id.items() if k not in {i["id"] for i in items}]
