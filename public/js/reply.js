@@ -58,7 +58,7 @@ function changeCard(ch) {
         h("div", { class: "arrow-row" }, ch.previous_label ? badge(ch.previous_label) : h("span", { class: "meta" }, "New"),
           h("span", { class: "change-value" }, valueText(ch.previous_label, ch.previous_value))),
         previousSource(ch)),
-      h("span", { class: "change-arrow", "aria-label": "changed to" }, icon("arrow")),
+      h("span", { class: "change-arrow", role: "img", "aria-label": "changed to" }, icon("arrow")),
       h("div", { class: "change-col" },
         h("p", { class: "change-label" }, "After"),
         h("div", { class: "arrow-row" }, badge(ch.new_label === "confirmed" && ch.doc !== "request" ? "reply" : ch.new_label, NAMES[ch.new_label]),

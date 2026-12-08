@@ -114,6 +114,9 @@ async function analyseSample(app, id = "website") {
   app = await openApp({ storage: store });
   const off = app.$("#draft-consent"); off.checked = false; off.dispatchEvent(new app.w.Event("change", { bubbles: true }));
   await tick(100);
+  check(!!app.$("#dlg-confirm"), "turning recovery off asks before deleting the draft");
+  app.$("#dlg-confirm").click();
+  await tick(100);
   check(draftKeys(app.dumpStorage()).length === 0, "turning recovery off removes consent and draft");
   check(/off/i.test(app.$("#draft-status").textContent), "status shows recovery is off");
   app.close();

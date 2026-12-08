@@ -41,7 +41,7 @@
   --ink: #1c1d1c;
   --ink-2: #393d3f;
   --muted: #5b6266;          /* 5.9:1 on white, 5.3:1 on --bg */
-  --faint: #8a8f91;          /* icons and rules only, never body text */
+  --faint: #6c7174;          /* secondary numbers and icons; 4.5:1 or better on --bg and --surface */
   --line: #e4e0d7;
   --line-strong: #cfc9bd;
 

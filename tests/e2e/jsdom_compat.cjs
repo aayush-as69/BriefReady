@@ -18,7 +18,9 @@ const { check, finish } = checker();
   $("#input-form").dispatchEvent(new w.Event("submit", { cancelable: true }));
   await tick(600);
   check(!$("#workspace").hidden, "analysis works");
-  check($$(".side-nav button").length >= 4, "section menu works without IntersectionObserver");
+  check($$(".nav-link[data-view-link]").length === 6, "view navigation works without IntersectionObserver");
+  $("[data-view-link='brief']").click(); await tick(100);
+  check(!$("#view-brief").hidden && $("#view-analysis").hidden, "switching views works on an older browser");
 
   click($("#btn-copy-brief")); await tick(300);
   check(/Copied|blocked/i.test($("#toast").textContent), "copy falls back without the async clipboard: " + $("#toast").textContent);

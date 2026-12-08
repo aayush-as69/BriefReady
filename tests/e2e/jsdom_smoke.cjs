@@ -51,7 +51,7 @@ const { check, finish } = checker();
   click($("[data-bsec='features'] button[aria-label^='Add requirement']")); await tick();
   const user = $("[data-bsec='features'] .b-item.user textarea");
   input(user, "Gift wrapping");
-  check($("[data-bsec='features'] .b-item.user .badge").textContent.includes("User-added"), "user-added entries are labelled");
+  check($("[data-bsec='features'] .b-item.user .badge").textContent.includes("Added by you"), "user-added entries are labelled");
   click($("[data-bsec='features'] .b-item.user .btn-delete")); await tick();
   check($$("[data-bsec='features'] .b-item.user").length === 0, "delete removes entry");
   click($("#btn-undo")); await tick();
@@ -68,6 +68,7 @@ const { check, finish } = checker();
 
   // XSS: markup in the request must be shown as text
   click($("#new-analysis")); await tick();
+  if ($("#dlg-confirm")) { click($("#dlg-confirm")); await tick(); }
   input($("#request-text"), "Build a website <img src=x onerror=alert(1)> with login.");
   submit(); await tick(500);
   check($$("#source-text img").length === 0 && /<img src=x/.test($("#source-text").textContent), "markup rendered as text (no XSS)");

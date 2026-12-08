@@ -70,7 +70,9 @@ def test_going_offline_is_explained_and_editing_continues(browser, base_url):  #
     ctx.set_offline(True)
     expect(pg.locator("#app-status")).to_contain_text("You are offline")
     # editing the brief keeps working offline
+    pg.click("[data-view-link='brief']")
     pg.locator("[data-bsec='deliverables'] textarea").first.fill("website (offline edit)")
+    pg.click("[data-view-link='reply']")
     pg.click("#btn-sample-reply")
     pg.click("#btn-apply-reply")
     expect(pg.locator("#reply-body .error, #reply-body [role='alert']").first).to_contain_text("offline")
@@ -80,23 +82,28 @@ def test_going_offline_is_explained_and_editing_continues(browser, base_url):  #
     expect(pg.locator("#app-status")).to_contain_text("Back online")
     pg.click("#btn-apply-reply")
     expect(pg.locator("#btn-confirm-reply")).to_be_visible()
+    pg.click("[data-view-link='brief']")
     expect(pg.locator("[data-bsec='deliverables'] textarea").first).to_have_value("website (offline edit)")
     ctx.close()
 
 
 def test_export_and_email_failures_leave_the_brief_untouched(page):
     analyse_sample(page)
+    page.click("[data-view-link='brief']")
     page.locator("[data-bsec='deliverables'] textarea").first.fill("website, kept after failures")
     page.route("**/api/export", lambda route: route.abort("failed"))
+    page.click("#btn-export")
     page.click("#btn-download-pdf")
     expect(page.locator("#toast")).to_contain_text("Could not reach the BriefReady server")
     page.route("**/api/email", lambda route: route.fulfill(status=500, content_type="application/json", body='{"error": "Unexpected server error. Your text was not stored."}'))
+    page.click("[data-view-link='questions']")
     page.click("#btn-email")
     expect(page.locator("#toast")).to_contain_text("Unexpected server error")
     expect(page.locator("#email-panel")).to_have_count(0)
     page.unroute("**/api/email")
     page.click("#btn-email")
     expect(page.locator("#email-panel")).to_be_visible()
+    page.click("[data-view-link='brief']")
     expect(page.locator("[data-bsec='deliverables'] textarea").first).to_have_value("website, kept after failures")
 
 

@@ -149,6 +149,7 @@
 
     <!-- WORKSPACE -->
     <div id="workspace" class="workspace" hidden>
+      <p class="sr-only" role="heading" aria-level="1">BriefReady workspace</p>
       <div class="ws-main">
         <!-- 02 ANALYSIS -->
         <section id="view-analysis" class="view" data-view="analysis" aria-labelledby="analysis-title">
@@ -218,7 +219,7 @@
         </section>
       </div>
 
-      <aside id="evidence-rail" class="rail" aria-labelledby="rail-title">
+      <section id="evidence-rail" class="rail" aria-labelledby="rail-title">
         <div class="rail-head">
           <h2 id="rail-title" class="rail-title">Source &amp; evidence</h2>
           <button type="button" class="btn btn-ghost btn-sm rail-close" id="btn-rail-close" aria-label="Close evidence panel">Close</button>
@@ -232,7 +233,7 @@
           <div id="source-text" class="source-text" tabindex="0" role="region" aria-label="Source text with highlighted evidence"></div>
         </section>
         <section id="inspector" class="inspector" aria-live="polite" aria-label="Evidence inspector"></section>
-      </aside>
+      </section>
     </div>
   </main>
 

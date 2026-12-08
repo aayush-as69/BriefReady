@@ -65,24 +65,35 @@ def test_axe_finds_no_violations_in_any_main_state(axe_page):
     expect(pg.locator("#workspace")).to_be_visible()
     pg.wait_for_timeout(500)
     seen["analysed"] = violations(pg)
+    pg.click("[data-view-link='questions']")
     pg.click("#btn-email")
     expect(pg.locator("#email-panel")).to_be_visible()
     seen["email panel"] = violations(pg)
+    pg.click("[data-view-link='brief']")
+    seen["brief editor"] = violations(pg)
     pg.fill("#brief-search", "no such entry")
     seen["brief search, no results"] = violations(pg)
     pg.fill("#brief-search", "")
+    pg.click("[data-view-link='reply']")
     pg.click("#btn-sample-reply")
     pg.click("#btn-apply-reply")
     expect(pg.locator("#btn-confirm-reply")).to_be_visible()
     seen["reply preview"] = violations(pg)
     pg.click("#btn-confirm-reply")
     pg.wait_for_timeout(300)
-    seen["reply applied, change log"] = violations(pg)
+    seen["reply applied"] = violations(pg)
+    pg.click("[data-view-link='history']")
+    seen["history and change log"] = violations(pg)
+    pg.click("#btn-export")
+    seen["export menu"] = violations(pg)
+    pg.keyboard.press("Escape")
     pg.click("#btn-present")
     expect(pg.locator("#presentation")).to_be_visible()
     seen["presentation"] = violations(pg)
     pg.keyboard.press("Escape")
     pg.click("#new-analysis")
+    seen["confirm dialog"] = violations(pg)
+    pg.click("#dlg-confirm")
     pg.select_option("#sample-select", "contradictory")
     pg.click("#btn-analyze")
     expect(pg.locator("#sec-tensions")).to_be_visible()
@@ -91,6 +102,9 @@ def test_axe_finds_no_violations_in_any_main_state(axe_page):
     pg.set_viewport_size({"width": 360, "height": 740})
     pg.wait_for_timeout(300)
     seen["phone width"] = violations(pg)
+    pg.locator(".item .item-main").first.click()
+    expect(pg.locator("#evidence-rail")).to_be_visible()
+    seen["phone evidence sheet"] = violations(pg)
     bad = {k: v for k, v in seen.items() if v}
     assert not bad, bad
 
@@ -109,8 +123,8 @@ def test_skip_link_and_keyboard_only_analysis(page):
     expect(page.locator("#btn-analyze")).to_be_focused()
     page.keyboard.press("Enter")
     expect(page.locator("#workspace")).to_be_visible()
-    # focus moves to the results, so keyboard and screen-reader users land on them
-    expect(page.locator("#source-title")).to_be_focused()
+    # focus moves to the results heading, so keyboard and screen-reader users land on them
+    expect(page.locator("#analysis-title")).to_be_focused()
 
 
 def test_no_keyboard_trap_and_focus_is_always_visible(page):
@@ -141,6 +155,7 @@ def test_no_keyboard_trap_and_focus_is_always_visible(page):
 
 def test_brief_and_email_work_from_the_keyboard(page):
     analyse_sample(page)
+    page.click("[data-view-link='brief']")
     row = page.locator("[data-bsec='unresolved']")
     if row.locator(".b-toggle[aria-expanded='false']").count():
         row.locator(".b-toggle").focus()
@@ -153,6 +168,7 @@ def test_brief_and_email_work_from_the_keyboard(page):
     page.keyboard.press("Alt+ArrowDown")
     expect(row.locator(".b-item").nth(1).locator("textarea")).to_be_focused()
     # email: open, edit, close, and focus returns to the button that opened it
+    page.click("[data-view-link='questions']")
     page.locator("#btn-email").focus()
     page.keyboard.press("Enter")
     expect(page.locator("#email-subject")).to_be_focused()
@@ -188,6 +204,7 @@ def test_reflows_at_320_pixels_without_horizontal_scrolling(browser, base_url): 
     pg.click("#btn-analyze")
     expect(pg.locator("#workspace")).to_be_visible()
     pg.wait_for_timeout(500)
+    pg.click("[data-view-link='questions']")
     pg.click("#btn-email")
     overflow = """() => [document.documentElement.scrollWidth, [...document.querySelectorAll('main *, #presentation *')].filter(e => {
         const r = e.getBoundingClientRect(); return r.width > 0 && r.right > innerWidth + 1 && !e.closest('.table-wrap, pre');
@@ -215,6 +232,9 @@ def test_results_and_errors_are_announced(page):
     expect(err).to_contain_text("box is empty")
     assert page.locator("#toast").get_attribute("aria-live") == "polite"
     analyse_sample(page)
+    page.locator("#btn-export").focus()
+    page.keyboard.press("Enter")
+    expect(page.locator("#export-menu")).to_be_visible()
     page.locator("#btn-download-md").focus()
     with page.expect_download():
         page.keyboard.press("Enter")
