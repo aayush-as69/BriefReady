@@ -96,7 +96,7 @@ def check_local(report):
                "Stop the other program, or start BriefReady on another port: PORT=5050 python app.py.")
     if host == "0.0.0.0" and os.environ.get("TRUST_PROXY") != "1":
         report.add(WARN, "HOST", "0.0.0.0 makes the server reachable from your network",
-                   "Use 127.0.0.1 for local use; for a public server, put it behind HTTPS (see DEPLOYMENT.md).")
+                   "Use 127.0.0.1 for local use; for a public server, put it behind HTTPS (see docs/deployment.md).")
 
 
 def _get(url, method="GET", headers=None, body=None, timeout=10):

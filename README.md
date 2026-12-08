@@ -11,7 +11,7 @@ Every fact is tied to the client's own words. Anything vague or undecided stays 
 ![Vanilla JS](https://img.shields.io/badge/frontend-vanilla%20JS%2C%20no%20build-1c58f2)
 ![No API key needed](https://img.shields.io/badge/API%20key-not%20required-16a34a)
 
-[Quick start](#quick-start) · [How it works](#how-it-works) · [Features](#features) · [Documentation](docs/README.md) · [Deploy](DEPLOYMENT.md)
+[Quick start](#quick-start) · [How it works](#how-it-works) · [Features](#features) · [Documentation](docs/README.md) · [Deploy](docs/deployment.md)
 
 <img src="docs/screenshots/03-analysis.png" alt="BriefReady analysing an e-commerce request: 11 confirmed facts, 3 unclear terms, 8 missing decisions and 2 conflicts, with the client's words highlighted" width="900">
 
@@ -119,9 +119,9 @@ For details, see [docs/privacy.md](docs/privacy.md) and [SECURITY.md](SECURITY.m
 | [HTTP API](docs/api.md) | Endpoints, request formats and error codes |
 | [Privacy and AI](docs/privacy.md) | What is sent where, and what is never stored |
 | [Limitations](docs/limitations.md) | Known limits, browser support and roadmap |
-| [Architecture](ARCHITECTURE.md) | Modules, data model and verifier rules |
-| [Deployment](DEPLOYMENT.md) | Running locally, Render, Vercel, Heroku-style hosts, Docker, health checks and troubleshooting |
-| [Testing](TESTING.md) and [Evaluation](EVALUATION.md) | Test suites, recorded results and evaluation scores |
+| [Architecture](docs/architecture.md) | Modules, data model and verifier rules |
+| [Deployment](docs/deployment.md) | Running locally, Render, Vercel, Heroku-style hosts, Docker, health checks and troubleshooting |
+| [Testing](docs/testing.md) and [Evaluation](docs/evaluation.md) | Test suites, recorded results and evaluation scores |
 | [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md) | Ground rules and the security model |
 
 ## Development
@@ -130,14 +130,14 @@ For details, see [docs/privacy.md](docs/privacy.md) and [SECURITY.md](SECURITY.m
 pip install -r requirements-dev.txt
 python -m playwright install chromium   # once, for the browser tests
 python -m pytest                        # unit, corpus, API, end-to-end and accessibility tests
-python scripts/evaluate.py --write      # regenerates EVALUATION.md
+python scripts/evaluate.py --write      # regenerates docs/evaluation.md
 python scripts/screenshots.py           # regenerates docs/screenshots/
 ```
 
 The stack is Python 3.11 with Flask, and the analysis engine uses only the Python standard library. The frontend is
 HTML, CSS and plain JavaScript modules, with no framework and no build step. The repository also includes a Next.js
 starter that hosts the live preview. BriefReady doesn't depend on it; see
-[ARCHITECTURE.md](ARCHITECTURE.md#preview-host-why-a-nextjs-folder-exists).
+[docs/architecture.md](docs/architecture.md#preview-host-why-a-nextjs-folder-exists).
 
 ## Honest limits
 

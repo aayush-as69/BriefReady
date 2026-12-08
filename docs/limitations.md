@@ -5,8 +5,8 @@ BriefReady is built so that what it misses shows up as **Missing** or **Unclear*
 
 ## Analysis
 
-- **English only, and rule-based.** Unusual phrasing is missed. Detection is measured only on synthetic test cases (66 requests and 6 replies, see [EVALUATION.md](../EVALUATION.md)). That is **not** a claim of real-world accuracy, and one known gap is listed there.
-- **Dates, money and counts are read cautiously.** Ambiguous day/month formats, "next Friday", times without a time zone, budgets without a currency and vague counts become Unclear with a question. Relative dates are worked out from your browser's local date. Month and weekday names are read in English only. See [ARCHITECTURE.md](../ARCHITECTURE.md#dates-money-and-counts-interpretpy).
+- **English only, and rule-based.** Unusual phrasing is missed. Detection is measured only on synthetic test cases (66 requests and 6 replies, see [evaluation.md](evaluation.md)). That is **not** a claim of real-world accuracy, and one known gap is listed there.
+- **Dates, money and counts are read cautiously.** Ambiguous day/month formats, "next Friday", times without a time zone, budgets without a currency and vague counts become Unclear with a question. Relative dates are worked out from your browser's local date. Month and weekday names are read in English only. See [architecture.md](architecture.md#dates-money-and-counts-interpretpy).
 - **Tensions are heuristics.** "No tension detected" does not prove there is none.
 
 ## Answer-back

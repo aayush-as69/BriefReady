@@ -35,10 +35,5 @@ These are constants in the code, not settings. Each one has a reason.
 
 ## Checking a configuration
 
-```bash
-python -m briefready.doctor                         # this checkout and its settings
-python -m briefready.doctor --url https://your.host # a running server
-python -m briefready.doctor --json                  # machine-readable output
-```
-
-The doctor never prints a secret. It reports only whether an API key is set or not.
+Run `python -m briefready.doctor`. It reports whether an API key is set, never its value. For checking a running
+server, see [deployment.md → The doctor](deployment.md#5-the-doctor).

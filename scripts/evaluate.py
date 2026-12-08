@@ -1,7 +1,7 @@
 """Run BriefReady against both synthetic corpora and print (or write) an evaluation report.
 
     python scripts/evaluate.py            # print the report
-    python scripts/evaluate.py --write    # also save it as EVALUATION.md
+    python scripts/evaluate.py --write    # also save it as docs/evaluation.md
 
 Deterministic and offline: rules only, no API key, no network.
 """
@@ -74,7 +74,7 @@ def main():
     report, passed, total = build_report()
     print(report)
     if "--write" in sys.argv:
-        with open(os.path.join(ROOT, "EVALUATION.md"), "w", encoding="utf-8") as fh:
+        with open(os.path.join(ROOT, "docs", "evaluation.md"), "w", encoding="utf-8") as fh:
             fh.write(report)
     return 0 if passed == total else 1
 

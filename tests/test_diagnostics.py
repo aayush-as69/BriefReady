@@ -156,5 +156,5 @@ def test_deployment_files_agree_on_the_health_check():
     assert "healthCheckPath: /api/health" in read("render.yaml")
     assert "/api/health" in read("Dockerfile")
     assert "gunicorn app:app" in read("Procfile")
-    deploy = read("DEPLOYMENT.md")
+    deploy = read("docs/deployment.md")
     assert "python app.py" in deploy and "Docker is optional" in deploy and "python -m briefready.doctor" in deploy

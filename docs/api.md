@@ -25,7 +25,7 @@ includes a stack trace or your text.
 | Path | Returns |
 |---|---|
 | `/api/health` | `{"status": "ok", "version": "1.0.0"}`: a cheap liveness check |
-| `/api/health?check=full` | Engine and export self-tests, plus file and settings checks. `200` if all pass, `503` naming what failed. Rate-limited. See [DEPLOYMENT.md](../DEPLOYMENT.md#4-health-checks). |
+| `/api/health?check=full` | Engine and export self-tests, plus file and settings checks. `200` if all pass, `503` naming what failed. Rate-limited. See [deployment.md](deployment.md#4-health-checks). |
 | `/api/config` | `{"ai_available": false, "max_chars": 20000, "version": "1.0.0"}` |
 | `/api/samples` | `{"samples": [{"id", "label", "text", "reply"}, …]}`: the built-in example requests and replies |
 
@@ -49,7 +49,7 @@ The response has these fields:
 - `brief`, `checklist`
 - `reference_date`, `privacy`
 
-For the full item fields, see [ARCHITECTURE.md → Data model](../ARCHITECTURE.md#data-model-item).
+For the full item fields, see [architecture.md → Data model](architecture.md#data-model-item).
 
 ## POST `/api/answer`
 

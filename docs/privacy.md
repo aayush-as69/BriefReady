@@ -11,6 +11,7 @@ goes. For the security controls behind this, see [SECURITY.md](../SECURITY.md).
 | A file you upload | The same server | No. It is read in memory and thrown away. |
 | Your brief, edits, questions and checklist | This browser tab | Only while the tab is open, unless you turn on draft recovery |
 | A draft, if you tick **Save my work in this browser** | This browser's local storage | Until you clear it or turn the option off. It is never sent to a server and **not encrypted**. |
+| Rate-limit counters | Server memory | Client addresses and request times from the last minute, until the process restarts |
 | Exports, the clarification email, presentations | Built on your server or in your tab | Nothing is kept. Emails are never sent. Presentations make no network request. |
 
 There are no accounts, no database, no analytics, no tracking, no cookies, and no third-party scripts, fonts or

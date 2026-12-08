@@ -63,9 +63,7 @@ The image runs as a non-root user and has a `HEALTHCHECK` on `/api/health`.
 
 ## 3. Settings
 
-All optional; see `.env.example`. A local `.env` file is read by `app.py`; real environment variables win. A value that is
-not a number (for example `RATE_LIMIT_API_PER_MINUTE=lots`) no longer stops the server: the default is used and both the
-doctor and the full health check name the setting.
+All optional. Every variable, its default and the built-in limits are listed in [configuration.md](configuration.md).
 
 ## 4. Health checks
 
@@ -101,6 +99,4 @@ standard library only, prints “set” or “not set” for secrets, sends no c
 
 ## 7. What the server keeps
 
-Nothing. Requests are analysed in memory and discarded; request bodies are never logged (a test checks this). Rate-limit
-counters hold client addresses (and request times from the last minute) in memory until the process restarts. Draft recovery, when the user turns it on, lives in the user's own
-browser.
+Nothing. See [privacy.md](privacy.md) for exactly what goes where.
