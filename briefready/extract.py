@@ -50,6 +50,8 @@ _DATE_PATTERNS = [
     ("month_year", re.compile(r"(?<![\w-])(?:(?:by|before|until|in|end of|early|mid|late)\s+)?(%s)\s+(\d{4})(?![\w-])" % MONTH_RE, re.I)),
     ("period_end", re.compile(r"(?<![\w-])(?:by\s+)?(?:the\s+)?(?:end|middle|start|beginning) of (?:the\s+)?(?:(%s)|week|month|quarter|year|day)(?![\w-])" % MONTH_RE, re.I)),
     ("weekday", re.compile(r"(?<![\w-])(?:(?:by|before|until|on|this|next|coming|every)\s+)?(%s)(?![\w-])" % WEEKDAY_RE, re.I)),
+    ("quarter", re.compile(r"(?<![\w-])(?:(?:by|before|in|until|end of|during)\s+)?(?:the\s+)?(?:Q[1-4]|(?:first|second|third|fourth|1st|2nd|3rd|4th) quarter)(?:\s+(?:of\s+)?(\d{4}))?(?![\w-])", re.I)),
+    ("holiday", re.compile(r"(?<![\w-])(?:by|before|until|for|ahead of|in time for)\s+(?:the\s+)?(?:diwali|holi|eid|ramadan|christmas|xmas|new year(?:'s)?|easter|thanksgiving|black friday|cyber monday|chinese new year|lunar new year|hanukkah|valentine'?s(?: day)?|mother'?s day|father'?s day|halloween)(?:\s+(\d{4}))?(?![\w-])", re.I)),
     ("relative", re.compile(r"(?<![\w-])(?:by\s+)?(?:today|tonight|tomorrow|day after tomorrow|next week|this week|next month|this month|next quarter|this weekend|next weekend|over the weekend|eod|end of day|first thing tomorrow)(?![\w-])", re.I)),
     ("duration", re.compile(r"(?<![\w-])(?:(within|in|over|after|by|for|under)\s+(?:the next\s+|about\s+|around\s+|approximately\s+)?)?(%s)(?:\s*(?:-|to)\s*(%s))?[- ]+(%s)(?![\w-])" % (NUM_TOKEN, NUM_TOKEN, UNIT_RE), re.I)),
 ]
@@ -86,6 +88,8 @@ def _normalise_date(kind, m, quote):
         return _month_free_weekday(m.group(1))
     if kind == "relative":
         return re.sub(r"^by\s+", "", q).strip()
+    if kind in ("quarter", "holiday"):
+        return re.sub(r"^(?:by|before|in|until|end of|during|for|ahead of|in time for)\s+(?:the\s+)?", "", q).strip()
     if kind == "duration":
         low = parse_number(m.group(2))
         high = parse_number(m.group(3)) if m.group(3) else None
@@ -118,7 +122,7 @@ def find_dates(text):
                 continue
             if kind == "weekday" and re.fullmatch(r"(?:sat|sun|mon|wed|fri|thu|tue)", quote.lower().strip()) and quote[:1].islower():
                 continue  # e.g. 'sun' / 'sat' as ordinary words
-            is_deadline = bool(_DEADLINE_PREFIX.match(quote)) or kind in ("relative", "iso", "period_end", "absolute", "month_year", "numeric", "weekday")
+            is_deadline = bool(_DEADLINE_PREFIX.match(quote)) or kind in ("relative", "iso", "period_end", "absolute", "month_year", "numeric", "weekday", "quarter", "holiday")
             if kind == "duration":
                 is_deadline = bool(m.group(1) and m.group(1).lower() in ("within", "in", "by", "under", "over"))
             found.append({"quote": quote, "start": m.start(), "end": m.end(), "type": kind, "value": value, "is_deadline": is_deadline})
@@ -164,8 +168,8 @@ QUANTITY_UNITS = {
     "features": "features", "options": "features", "functions": "features",
 }
 _QTY_RE = re.compile(
-    r"(?<![\w.$\u20ac\u00a3\u20b9\u2013\u2014-])(?P<num>%s|unlimited)(?:\s*(?:-|\u2013|\u2014|to)\s*(?P<num2>%s))?\s+(?:(?!(?:days?|weeks?|months?|hours?|the|a|an|to|of|and|for|in|by|with|on|at|is|are|will|per|usd|eur|gbp|inr|dollars?|euros?|pounds?|rupees?|bucks|each)\b)[\w'-]+\s+){0,2}?(?P<unit>%s)(?![\w-])"
-    % (NUM_TOKEN, NUM_TOKEN, "|".join(sorted(QUANTITY_UNITS, key=len, reverse=True))), re.I)
+    r"(?<![\w.$\u20ac\u00a3\u20b9\u2013\u2014-])(?P<num>%s|unlimited)(?:\s*(?:-|\u2013|\u2014|to)\s*(?P<num2>%s))?(?:-(?=(?:%s)(?![\w-]))|\s+(?:(?!(?:days?|weeks?|months?|hours?|the|a|an|to|of|and|for|in|by|with|on|at|is|are|will|per|usd|eur|gbp|inr|dollars?|euros?|pounds?|rupees?|bucks|each)\b)[\w'-]+\s+){0,2}?)(?P<unit>%s)(?![\w-])"
+    % (NUM_TOKEN, NUM_TOKEN, "|".join(sorted(QUANTITY_UNITS, key=len, reverse=True)), "|".join(sorted(QUANTITY_UNITS, key=len, reverse=True))), re.I)
 
 
 def find_quantities(text):
@@ -193,6 +197,8 @@ _BUDGET_PATTERNS = [
     re.compile(r"(?<![\w])budget\s*(?:is|of|:|around|about|approximately|up to|under|max(?:imum)?|limit(?: is)?)?\s*(?:of\s+)?\d[\d,]*(?:\.\d+)?\s?[kKmM]?(?![\w])", re.I),
     # "1-2 lakhs", "5 crore", "between 1 and 2 lakhs": units that only ever mean money.
     re.compile(r"(?<![\w$])(?:between\s+)?\d[\d,]*(?:\.\d+)?(?:\s?(?:-|\u2013|to|and)\s?\d[\d,]*(?:\.\d+)?)?\s?%s(?![\w])" % _INDIAN_UNIT, re.I),
+    # "I can pay 800", "we can spend up to 2k": a money verb right before a bare number
+    re.compile(r"(?:(?<=\bpay\s)|(?<=\bspend\s)|(?<=\bafford\s)|(?<=\boffer\s))\d[\d,]*(?:\.\d+)?\s?[kKmM]?(?![\w%])", re.I),
     # "between $1,000 and $2,000" / "between 1k and 2k" (kept only with budget context, see find_budget)
     re.compile(r"(?<![\w])between\s+%s?\s?\d[\d,]*(?:\.\d+)?\s?[kKmM]?\s+and\s+%s?\s?\d[\d,]*(?:\.\d+)?\s?[kKmM]?(?![\w])" % (_CUR, _CUR), re.I),
 ]

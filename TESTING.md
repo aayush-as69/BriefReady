@@ -25,6 +25,7 @@ cd /tmp && npm i jsdom && cd - && NODE_PATH=/tmp/node_modules python -m pytest t
 | `tests/test_email.py` | Clarification email: subject, intro, grouping and numbering, every question’s wording kept, answered/empty/duplicate questions left out, no-questions follow-up, names cannot add lines, determinism, `/api/email` validation and CSRF |
 | `tests/test_brief_editing.py` | Priorities exported in Markdown and text, unknown priorities dropped, a moved and edited entry keeps its source quote and offsets, export API accepts priorities |
 | `tests/test_export_formats.py` | PDF structure (xref offsets, EOF), every section/quote/TBC/checklist/question present (via `pdftotext` when installed), line wrapping inside the margin, PDF string escaping, refusal of characters the base fonts cannot draw, Word parts are well-formed XML with escaped text and no control characters, Word round trip through BriefReady’s own .docx reader (₹ kept), byte-for-byte determinism, export API base64, section and CSRF checks |
+| `tests/test_eval_corpus.py` + `tests/eval_corpus.json` | **Expanded evaluation corpus**: 36 more requests (INR lakhs, EUR “1.500”, GBP, no currency, ambiguous/partial dates, quarters, holidays, hyphenated and vague counts, bullet lists, e-mail signatures, chat-style text, exclusions, existing systems, integrations, contradictions, non-native English, very short and fully vague requests) and 6 client replies, checked by `briefready/evaluation.py`; the golden corpus runs through the same checker; a meta-test proves wrong expectations fail. `python scripts/evaluate.py --write` regenerates `EVALUATION.md` |
 | `tests/test_golden_corpus.py` | **30-request golden corpus** (`tests/golden_corpus.json`) with per-request expectations plus invariants checked on every request |
 | `tests/e2e/test_workflow.py` | Real-browser journey: paste → analyse → verify → review → edit brief → questions → copy/export → client reply → change log; keyboard tab navigation; accessible names; mobile stacking |
 | `tests/e2e/jsdom_smoke.cjs` | The main journey against the real front-end code in jsdom (no browser needed): validation, over-limit input, double submit, tracing, tensions, brief edit/undo, export, reply, change log, XSS. Shares `jsdom_harness.cjs` with the draft journey |
@@ -50,6 +51,19 @@ cd /tmp && npm i jsdom && cd - && NODE_PATH=/tmp/node_modules python -m pytest t
 - `tests/e2e/jsdom_smoke.cjs` (same journey, real front-end modules, live Flask API): **all checks passed**
   (`cd /tmp && npm i jsdom`, start `python app.py`, then `NODE_PATH=/tmp/node_modules node tests/e2e/jsdom_smoke.cjs`).
 - Next.js host: `next typegen`, `tsc --noEmit` and `next build` pass; the preview health check passes.
+
+## Results recorded for the expanded evaluation corpus (Feature 9)
+
+- `python -m pytest`: **375 passed, 0 failed**. `python scripts/evaluate.py`: **603 of 603 checks pass** over 66 synthetic
+  requests and 6 replies (see `EVALUATION.md`). The corpus is synthetic, so this is rule behaviour, not real-world accuracy.
+- Writing the corpus found real gaps, now fixed, each kept as a corpus expectation so it stays fixed: “5-page” / “10-page”
+  counts were not read; “must have an online menu” lost both the list item and the requirement; “our existing inventory
+  system” was a feature (now an integration when the text says to connect, otherwise a question); “€1.500” was read as 1.5
+  euros (now asked about); “I can pay 800” was not seen as a budget; “Best,” in a sign-off was flagged as vague; “Q3” and
+  “before Diwali” were ignored (now asked about); “intranet” and “online order facility” were not recognised; “$25 per
+  hour” is now read as a rate; “simple … chatbot, payments, admin dashboard” with “$500” and “next week” now raises the
+  scope tensions; “for a logo and business cards” is no longer taken as the client’s context.
+- One known gap is recorded rather than hidden: “between £300 and £500” without a budget word is two amounts, not a range.
 
 ## Results recorded for client presentation mode (Feature 8)
 

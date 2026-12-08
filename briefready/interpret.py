@@ -183,6 +183,16 @@ def interpret_date(d, text, ref):
                                 "stated.%s" % cand)
     elif kind == "month_year":
         interp.update(date_kind="month_only", normalized=value)
+    elif kind == "quarter":
+        interp.update(date_kind="quarter", normalized=value)
+        has_year = re.search(r"\d{4}", quote)
+        unclear("“%s” is a three-month window%s, not a date." % (quote.strip(), "" if has_year else " and gives no year"),
+                "Which date in “%s” do you need it by%s?" % (quote.strip(), "" if has_year else ", and in which year"), priority="medium")
+    elif kind == "holiday":
+        interp.update(date_kind="holiday", normalized=value)
+        unclear("“%s” names an occasion, not a date. Its date can vary by year, region or tradition, and work usually has to be "
+                "finished days before it." % quote.strip(),
+                "Which exact date do you need everything finished by for “%s”?" % quote.strip())
     else:
         interp.update(normalized=value)
 
@@ -214,6 +224,9 @@ def widen_with_qualifier(text, start):
     return start - (len(m.group(0))) if m else start
 
 
+_PER_UNIT = re.compile(r"\s*(?:per|an|a|each|/)\s*(hour|hr|day|week|month|year|video|post|page|word|article|item|image|photo|logo|design|episode|reel|session)s?\b", re.I)
+
+
 def interpret_budget(b, text, sentence_text):
     """Classify one ``extract.find_budget`` result (with budget context)."""
     quote = b["quote"]
@@ -231,7 +244,19 @@ def interpret_budget(b, text, sentence_text):
     else:
         btype = "stated"
     interp = {"budget_type": btype, "currency": b["currency"], "approximate": btype == "estimate" or bool(_ESTIMATE.search(around))}
+    per = _PER_UNIT.match(text, b["end"])
+    if per and btype in ("stated", "estimate", "fixed"):
+        interp.update(budget_type="rate", rate_per=per.group(1).lower())
     out = {"label": "confirmed", "interpretation": interp}
+    sep = re.search(r"(?<![\d,.])\d{1,3}(?:\.\d{3})+(?![\d,])", quote)
+    if sep and "," not in quote:
+        whole = sep.group(0).replace(".", ",")
+        out.update(label="unclear", priority="high",
+                   explanation="“%s” uses a dot before three digits. In many countries that separates thousands (%s), "
+                               "elsewhere it is a decimal point (%s)." % (quote, whole, sep.group(0)),
+                   why="Reading the separator the wrong way changes the budget a thousandfold.",
+                   question="Does “%s” mean %s?" % (quote, whole))
+        return out
     if not b["currency"]:
         hint = " (“lakh” suggests Indian rupees, but that is not stated)" if re.search(r"lakh|crore", quote, re.I) else ""
         out.update(label="unclear", priority="high",

@@ -18,7 +18,7 @@ _STOP_BETWEEN = {"days", "day", "weeks", "week", "months", "month", "hours", "th
 DELIVERABLE_TYPES = [
     ("ecommerce", r"e-?commerce(?:\s+(?:web)?(?:site|store|shop|platform|app|solution))?|online\s+(?:store|shop|marketplace)|web\s?shop|(?:shopify|woocommerce|wix|magento|bigcommerce)\s+(?:store|shop)|marketplace"),
     ("mobile_app", r"(?:mobile|android|ios|iphone|ipad|cross[- ]platform|native)\s+app(?:lication)?s?"),
-    ("web_app", r"web[- ]?(?:based\s+)?app(?:lication)?s?|saas|crm|portal"),
+    ("web_app", r"web[- ]?(?:based\s+)?app(?:lication)?s?|saas|crm|portal|intranet|extranet"),
     ("app", r"app(?:lication)?s?|software|platform"),
     ("website", r"web\s?sites?|web\s?pages?|landing\s+pages?|one[- ]pager|portfolio\s+(?:web)?site|online\s+presence|blog\s+(?:web)?site|site"),
     ("logo", r"logos?|brand(?:ing)?\s+(?:identity|kit|package)|brand\s+guidelines|business\s+cards?|letterheads?|wordmark"),
@@ -43,8 +43,12 @@ _FEATURES = (r"log[- ]?in|sign[- ]?(?:up|in)|user accounts?|customer accounts?|r
              r"chat ?bot|live chat|chat widget|(?:push )?notifications?|reviews?|ratings?|testimonials|gallery|google maps?|"
              r"multi[- ]?language|multilingual|dark mode|analytics|invoic(?:e|es|ing)|subscriptions?|memberships?|file uploads?|"
              r"comments|social (?:media )?(?:sharing|links|login)|share buttons|favou?rites|messaging|order tracking|"
-             r"inventory(?: management)?|video player|faq|reporting|animations?|parallax")
+             r"inventory(?: management)?|video player|faq|reporting|animations?|parallax|online order(?:ing)?(?: (?:facility|system|feature))?")
 _FEATURE_RX = re.compile(_WRAP % _FEATURES, re.I)
+_CONNECT = re.compile(r"(?<![\w-])(?:connect(?:s|ed|ing)?|integrat(?:e|es|ed|ing|ion)|sync(?:s|ed|ing|hroni[sz]e)?|link(?:s|ed)?|hook(?:s|ed)? (?:up|into)|plug(?:s|ged)? into|pull(?:s|ing)? (?:data )?from|import(?:s|ing)? from|export(?:s|ing)? to|talk(?:s)? to|work(?:s)? with|feed(?:s)? into)\b[^.!?\n]*$", re.I)
+_EXISTING_SYSTEM = re.compile(
+    r"(?<![\w-])(?:our|my|their|the|an?)\s+(?:existing|current|old|legacy|in-house)\s+(?:[\w-]+\s+){0,2}?"
+    r"(?:system|software|platform|database|erp|crm|pos|point of sale|tool|app|api)(?![\w-])", re.I)
 
 _TECH = [
     ("platform_deployment", r"wordpress|woocommerce|shopify|wix|squarespace|webflow|magento|bigcommerce|drupal|joomla|ios|android|ipad|iphone|windows|macos|linux|app store|play store|google play|hosting|domain(?: name)?|vercel|netlify|heroku|aws|azure|google cloud|digitalocean|youtube|tiktok|instagram|facebook|linkedin|twitter"),
@@ -88,7 +92,7 @@ _OBJ_RX = re.compile(
     r"want(?:s)? to (?:sell|promote|showcase|attract|increase|generate|launch|grow|reach|rank|educate|inform|collect|accept|take|book|market|advertise|present|display|share)|"
     r"to (?:sell|promote|showcase|attract|increase|generate|launch|grow|reach|educate|inform|collect|accept|take|book|market|advertise|present|display|represent|help|allow|let|enable))(?![\w-])", re.I)
 _CONTEXT_RX = re.compile(
-    r"(?<![\w-])for (?:my|our|a|the)\s+(?:[\w'-]+\s+){0,3}?(?:business|company|startup|shop|store|bakery|caf[e\u00e9]|restaurant|clinic|agency|brand|channel|podcast|salon|gym|school|studio|firm|practice|nonprofit|charity|organi[sz]ation|team|event|wedding|product launch|launch|course|app)(?![\w-])", re.I)
+    r"(?<![\w-])for (?:my|our|a|the)\s+(?:[\w'-]+\s+){0,3}?(?:business|company|startup|shop|store|bakery|caf[e\u00e9]|restaurant|clinic|agency|brand|channel|podcast|salon|gym|school|studio|firm|practice|nonprofit|charity|organi[sz]ation|team|event|wedding|product launch|launch|course|app)(?![\w-])(?!\s+cards?\b)", re.I)
 _REQ_RX = re.compile(r"(?<![\w-])(?:must|has to|have to|needs? to|should|required to|is required|mandatory|make sure|ensure)(?![\w-])", re.I)
 _ACCEPT = [
     re.compile(r"(?<![\w-])(?:acceptance criteria|accepted when|approved when|will be accepted|sign[- ]?off)", re.I),
@@ -245,7 +249,18 @@ def extract_items(text, doc="request", reference_date=None):
             else:
                 c.add("confirmed", category, "technology", m.start(), m.end())
 
+    for m in _EXISTING_SYSTEM.finditer(text):
+        # "connect to our existing inventory system" is an integration; a bare mention only raises the question
+        if _CONNECT.search(text[max(0, m.start() - 45):m.start()]):
+            c.add("confirmed", "integrations", "technology", m.start(), m.end())
+        else:
+            c.add("unclear", "integrations", "existing_system", m.start(), m.end(), priority="high",
+                  explanation="An existing system (\u201c%s\u201d) is mentioned, but not whether the new work has to connect to it." % m.group(0),
+                  why_it_matters="Connecting to another system is often the largest and least predictable part of the work.",
+                  question="You mentioned \u201c%s\u201d. Does the new work need to connect to it, and if so, which data has to move between them?" % m.group(0))
     for m in _FEATURE_RX.finditer(text):
+        if any(s.start() <= m.start() and m.end() <= s.end() for s in _EXISTING_SYSTEM.finditer(text)):
+            continue
         neg = _NEGATION.search(text[max(0, m.start() - 22):m.start()])
         if neg:  # an explicit exclusion is a checkable statement of its own
             c.add("confirmed", "features", "exclusion", max(0, m.start() - 22) + neg.start(), m.end())
@@ -405,7 +420,9 @@ def dedupe(items):
     for it in items:
         if it["kind"] == "requirement" and any(o is not it and o["kind"] != "requirement" and _overlaps(o, it) for o in items):
             continue
-        if it.get("weak") and any(o is not it and not o.get("weak") and _overlaps(o, it) for o in items):
+        # (a generic requirement clause such as "must have an online menu" is dropped above in favour of the
+        # list item inside it, so it must not also remove that item: both would vanish)
+        if it.get("weak") and any(o is not it and not o.get("weak") and o["kind"] != "requirement" and _overlaps(o, it) for o in items):
             continue
         if it["kind"] == "feature" and any(o["kind"] in ("deliverable", "page", "technology") and o["start"] <= it["start"] and it["end"] <= o["end"] and o is not it for o in items):
             continue  # e.g. 'blog' inside '5 blog posts'

@@ -15,7 +15,7 @@ import re
 from .extract import parse_number
 
 _NEG_BEFORE = re.compile(r"\b(?:no|without|not|never|don'?t need|do not need|isn'?t|except|skip)\b[\w\s,'-]{0,14}$", re.I)
-_SHORT_RELATIVE = {"today", "tonight", "tomorrow", "day after tomorrow", "this week", "eod", "end of day", "this weekend",
+_SHORT_RELATIVE = {"today", "tonight", "tomorrow", "day after tomorrow", "this week", "next week", "eod", "end of day", "this weekend",
                    "first thing tomorrow"}
 _MILESTONE_WORDS = re.compile(r"\b(?:draft|first|milestone|phase|review|preview|mock-?up|prototype|beta|stage|step|then|before that|initial)\b", re.I)
 _DEADLINE_CUES = re.compile(r"\b(?:deadline|due|deliver(?:y|ed)?|launch|go live|ready|final)\b", re.I)
@@ -79,8 +79,19 @@ def _is_short(value):
     return False
 
 
+# Features that are each a project of their own; three or more together make a large scope.
+_HEAVY = re.compile(r"chat ?bot|live chat|payments?|payment gateway|checkout|admin|dashboard|user accounts?|customer accounts?|"
+                    r"log[- ]?in|sign[- ]?(?:up|in)|authentication|multi[- ]?language|multilingual|booking|inventory|subscriptions?|"
+                    r"memberships?|messaging|order tracking|notifications?|online order", re.I)
+# A stated total below this, in a major currency, is small for a scope like that. Only ever a *potential* tension.
+_SMALL_BUDGET = {"USD": 1000, "EUR": 1000, "GBP": 800, "AUD": 1500, "CAD": 1400}
+
+
 def _signals(items):
-    s = {"urgent_hard": [], "urgent_vague": [], "complex": [], "simple": [], "low_budget": [], "substantial": []}
+    s = {"urgent_hard": [], "urgent_vague": [], "complex": [], "simple": [], "low_budget": [], "substantial": [], "small_amount": []}
+    heavy = [i for i in items if i["label"] == "confirmed" and i["kind"] == "feature" and _HEAVY.search(i["quote"])]
+    if len(heavy) >= 3:
+        s["complex"].append(heavy[0])
     for it in items:
         if it["label"] == "confirmed":
             if it["kind"] == "timeline" and _is_short(it.get("value")):
@@ -91,6 +102,11 @@ def _signals(items):
                     s["complex"].append(it)
             elif it["kind"] == "deliverable" and it.get("project_type") in ("ecommerce", "mobile_app", "web_app", "app"):
                 s["substantial"].append(it)
+            elif it["kind"] == "budget":
+                v = it.get("value") or {}
+                limit = _SMALL_BUDGET.get(v.get("currency"))
+                if limit and isinstance(v.get("max"), (int, float)) and v["max"] < limit and v.get("budget_type") != "rate":
+                    s["small_amount"].append(it)
         elif it["label"] == "unclear" and it["kind"] == "vague":
             vid = it.get("vague_id")
             if vid == "timing":
@@ -139,6 +155,13 @@ def _item_tensions(items):
                            _evidence_from_item(a), _evidence_from_item(b),
                            "\u201c%s\u201d asks for something small, while \u201c%s\u201d points to a large or sophisticated scope. They may describe different projects." % (a["quote"], b["quote"]),
                            "Could you list the must-have capabilities? That helps us decide whether the project is closer to \u201c%s\u201d or to \u201c%s\u201d." % (a["quote"], b["quote"])))
+    if s["small_amount"] and big and not s["low_budget"]:
+        a, b = s["small_amount"][0], big[0]
+        out.append(_mk("t-budget-scope", "potential_tension", "Small budget and large scope",
+                       _evidence_from_item(a), _evidence_from_item(b),
+                       "A budget of \u201c%s\u201d together with \u201c%s\u201d may not fit together: features like this usually take "
+                       "far more time than that amount covers. This is a potential tension, not a statement that it is impossible." % (a["quote"], b["quote"]),
+                       "Is \u201c%s\u201d the total for everything? If so, which features matter most for a first version?" % a["quote"]))
     if s["low_budget"] and big:
         a, b = s["low_budget"][0], big[0]
         out.append(_mk("t-budget-scope", "potential_tension", "Low budget and large scope",

@@ -119,7 +119,7 @@ briefready/
   bridge.py                stdin/stdout bridge used by the Node preview host
   samples.py               Sample requests and example client replies
 public/                    index.html, css/styles.css, js/*.js (draft.js = optional local recovery)
-tests/                     pytest suites, golden_corpus.json (30), e2e/ (Playwright + jsdom smoke test)
+tests/                     pytest suites, golden_corpus.json (30), eval_corpus.json (36 + 6 replies), e2e/ (Playwright + jsdom)
 src/app/api, src/lib       Plain-JS bridge routes for the preview host
 ```
 
@@ -156,7 +156,8 @@ flask --app app run --debug    # auto-reload alternative
 ```bash
 pip install -r requirements-dev.txt
 python -m playwright install chromium     # once, for the browser tests
-python -m pytest                          # unit + golden corpus + API + a11y (+ e2e if Chromium can launch)
+python -m pytest                          # unit + both corpora + API + a11y (+ e2e if Chromium can launch)
+python scripts/evaluate.py --write        # evaluation report -> EVALUATION.md
 python -m pytest tests/e2e                # end-to-end journey only
 ```
 
@@ -183,7 +184,8 @@ is opt-in, stays in the browser’s `localStorage`, is never transmitted, and is
 ## Known limitations
 
 - **English only**, and rule-based: unusual phrasing is missed (it will show up as Missing/not detected, never as a false Confirmed).
-  Detection quality is measured only on a 30-request *synthetic* corpus — this is **not** a claim of real-world accuracy.
+  Detection quality is measured only on synthetic corpora (66 requests and 6 replies, see `EVALUATION.md`) — this is
+  **not** a claim of real-world accuracy.
 - Answer-back matches ordinary replies to decisions **by taxonomy category**, one reply item per open decision. A colour in a reply can,
   for example, resolve an open “design” question even though it does not define a tone word. Always review the change log.
 - Dates, money and counts are read conservatively (see ARCHITECTURE.md, `interpret.py`): ambiguous day/month formats, “next
@@ -212,7 +214,7 @@ is opt-in, stays in the browser’s `localStorage`, is never transmitted, and is
 ## Future roadmap
 
 Multi-language lexicons; user-editable taxonomy file; answer-back question numbering (“1. … 2. …”); broader natural-language
-correction phrasing; PDF/DOCX export; shareable read-only briefs (opt-in, encrypted); larger real-world evaluation corpus.
+correction phrasing; a larger evaluation corpus built from real, consented and anonymised client messages.
 
 ## AI and external-service disclosures
 

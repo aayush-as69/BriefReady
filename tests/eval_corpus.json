@@ -1,0 +1,647 @@
+{
+ "_note": "Synthetic evaluation corpus. Each case states what a careful human reviewer expects; known_gaps lists expectations BriefReady does not meet yet. It measures rule behaviour on synthetic text, not real-world accuracy.",
+ "requests": [
+  {
+   "id": "cur-inr-lakh",
+   "category": "currency",
+   "text": "Need an e-commerce site for my saree shop. Budget 2-3 lakhs. Razorpay for payments. Go live before Diwali.",
+   "expect": {
+    "confirmed": [
+     "e-commerce site",
+     "Razorpay",
+     "payments"
+    ],
+    "unclear": [
+     "2-3 lakhs",
+     "before Diwali"
+    ],
+    "not_confirmed": [
+     "lakhs",
+     "Diwali"
+    ],
+    "not_missing": [
+     "budget",
+     "deadline_milestones",
+     "integrations"
+    ]
+   }
+  },
+  {
+   "id": "cur-eur",
+   "category": "currency",
+   "text": "We want a landing page for our app launch. Budget: €1.500 max. Deadline 15/09/2027.",
+   "expect": {
+    "confirmed": [
+     "landing page",
+     "15/09/2027"
+    ],
+    "unclear": [
+     "€1.500"
+    ],
+    "not_confirmed": [
+     "€1.500"
+    ]
+   }
+  },
+  {
+   "id": "cur-gbp-range",
+   "category": "currency",
+   "text": "Looking for a logo and business cards. Somewhere between £300 and £500. Need it in 2 weeks.",
+   "expect": {
+    "confirmed": [
+     "logo",
+     "business cards",
+     "in 2 weeks"
+    ],
+    "unclear": [
+     "£300",
+     "£500"
+    ],
+    "not_confirmed": [
+     "£300",
+     "for a logo"
+    ],
+    "known_gaps": [
+     "“between £300 and £500” is read as two separate amounts, not one range, because the sentence has no budget word."
+    ]
+   }
+  },
+  {
+   "id": "cur-none",
+   "category": "currency",
+   "text": "Can you build a booking website for my salon? I can pay 800. Need it by end of month.",
+   "expect": {
+    "confirmed": [
+     "website",
+     "booking"
+    ],
+    "unclear": [
+     "800"
+    ],
+    "not_confirmed": [
+     "800"
+    ],
+    "not_missing": [
+     "budget"
+    ]
+   }
+  },
+  {
+   "id": "date-ambig",
+   "category": "dates",
+   "text": "Please deliver the 3 explainer videos by 04/05/2027. Each video 60 seconds long.",
+   "expect": {
+    "confirmed": [
+     "3 explainer videos"
+    ],
+    "unclear": [
+     "04/05/2027"
+    ],
+    "not_confirmed": [
+     "04/05/2027"
+    ]
+   }
+  },
+  {
+   "id": "date-tz",
+   "category": "dates",
+   "text": "Kickoff call Monday at 3pm, the site must launch on 1 March 2027. Budget $5,000.",
+   "expect": {
+    "confirmed": [
+     "1 March 2027",
+     "$5,000"
+    ],
+    "unclear": [
+     "Monday at 3pm"
+    ]
+   }
+  },
+  {
+   "id": "date-noyear",
+   "category": "dates",
+   "text": "Need a 5-page website for my dental clinic by June 10. Pages: Home, Services, Team, Booking, Contact.",
+   "expect": {
+    "confirmed": [
+     "5-page",
+     "by June 10",
+     "Home",
+     "Booking"
+    ],
+    "not_missing": [
+     "pages_screens",
+     "deadline_milestones"
+    ]
+   }
+  },
+  {
+   "id": "qty-hyphen",
+   "category": "quantities",
+   "text": "I need a 10-page website and a 3-screen mobile app prototype. Budget is $7,000.",
+   "expect": {
+    "confirmed": [
+     "10-page",
+     "3-screen",
+     "$7,000"
+    ],
+    "not_missing": [
+     "pages_screens"
+    ]
+   }
+  },
+  {
+   "id": "qty-vague",
+   "category": "quantities",
+   "text": "We need a few pages and some blog posts written. Several product photos too.",
+   "expect": {
+    "unclear": [
+     "a few pages",
+     "some blog posts",
+     "Several product"
+    ],
+    "not_confirmed": [
+     "a few pages"
+    ]
+   }
+  },
+  {
+   "id": "qty-approx",
+   "category": "quantities",
+   "text": "Roughly 20 products in the shop, around 5 categories. Stripe checkout please.",
+   "expect": {
+    "confirmed": [
+     "Roughly 20 products",
+     "around 5 categories",
+     "Stripe"
+    ]
+   }
+  },
+  {
+   "id": "list-bullets",
+   "category": "structure",
+   "text": "Requirements for the new site:\n- contact form\n- blog\n- newsletter signup\nBudget $3k, deadline 30 April 2027.",
+   "expect": {
+    "confirmed": [
+     "contact form",
+     "blog",
+     "newsletter signup",
+     "$3k",
+     "30 April 2027"
+    ]
+   }
+  },
+  {
+   "id": "list-must",
+   "category": "structure",
+   "text": "I need a 5-page website for my bakery. It must have an online menu and a contact form.",
+   "expect": {
+    "confirmed": [
+     "5-page",
+     "online menu",
+     "contact form"
+    ],
+    "not_missing": [
+     "features",
+     "pages_screens"
+    ]
+   }
+  },
+  {
+   "id": "email-sig",
+   "category": "structure",
+   "text": "Hi there,\n\nWe need a Shopify store for our tea brand. Budget is $4,000. Launch by 1 November 2027.\n\nBest,\nPriya Shah\npriya@example.com\n+1 415 555 0100",
+   "expect": {
+    "confirmed": [
+     "Shopify store",
+     "$4,000",
+     "1 November 2027"
+    ],
+    "not_unclear": [
+     "Best"
+    ],
+    "no_pii_in_quotes": true
+   }
+  },
+  {
+   "id": "whatsapp",
+   "category": "structure",
+   "text": "hey bro need logo for my gym asap budget 5k inr make it bold modern pls",
+   "expect": {
+    "confirmed": [
+     "logo",
+     "budget 5k inr"
+    ],
+    "unclear": [
+     "asap",
+     "bold",
+     "modern"
+    ]
+   }
+  },
+  {
+   "id": "excl",
+   "category": "exclusions",
+   "text": "Simple portfolio website. No login, no blog, no animations. 3 pages. Budget $1,200.",
+   "expect": {
+    "confirmed": [
+     "portfolio website",
+     "No login",
+     "no blog",
+     "no animations",
+     "3 pages",
+     "$1,200"
+    ],
+    "unclear": [
+     "Simple"
+    ]
+   }
+  },
+  {
+   "id": "existing-system",
+   "category": "integrations",
+   "text": "The online store must connect to our existing inventory system. We use Shopify and Mailchimp.",
+   "expect": {
+    "confirmed": [
+     "Shopify",
+     "Mailchimp"
+    ],
+    "confirmed_as": {
+     "our existing inventory system": "integrations",
+     "Mailchimp": "integrations"
+    },
+    "not_missing": [
+     "integrations"
+    ]
+   }
+  },
+  {
+   "id": "existing-mention",
+   "category": "integrations",
+   "text": "We have an old website. Need a new 6-page site for our accounting firm. Budget $6,000.",
+   "expect": {
+    "confirmed": [
+     "6-page",
+     "$6,000"
+    ],
+    "not_unclear": [
+     "old website"
+    ],
+    "confirmed_as": {
+     "6-page": "pages_screens"
+    }
+   }
+  },
+  {
+   "id": "integr-named",
+   "category": "integrations",
+   "text": "Booking app for my clinic with Calendly and Stripe. Android and iOS. Budget $15,000.",
+   "expect": {
+    "confirmed": [
+     "Calendly",
+     "Stripe",
+     "Android",
+     "iOS",
+     "$15,000"
+    ],
+    "not_missing": [
+     "integrations",
+     "platform_deployment"
+    ]
+   }
+  },
+  {
+   "id": "mobile",
+   "category": "mobile app",
+   "text": "Need a fitness tracking app for iOS and Android with push notifications and user accounts. Budget 25k USD. Launch in Q3.",
+   "expect": {
+    "confirmed": [
+     "iOS",
+     "Android",
+     "push notifications",
+     "user accounts",
+     "25k USD"
+    ],
+    "unclear": [
+     "Q3"
+    ],
+    "not_confirmed": [
+     "Q3"
+    ]
+   }
+  },
+  {
+   "id": "video",
+   "category": "video editing",
+   "text": "Edit 4 YouTube videos, 10 minutes each, with subtitles and thumbnails. $100 per video. Raw footage provided by me.",
+   "expect": {
+    "confirmed": [
+     "4 YouTube videos",
+     "10 minutes",
+     "Raw footage provided by me"
+    ],
+    "unclear": [
+     "$100"
+    ]
+   }
+  },
+  {
+   "id": "seo",
+   "category": "SEO",
+   "text": "SEO for my plumbing business website. Target 15 keywords, monthly reporting. $400 per month.",
+   "expect": {
+    "confirmed": [
+     "SEO",
+     "15 keywords"
+    ],
+    "unclear": [
+     "$400"
+    ]
+   }
+  },
+  {
+   "id": "content",
+   "category": "content creation",
+   "text": "Write 8 blog articles of 1,200 words each about home gardening. English. Due in 4 weeks.",
+   "expect": {
+    "confirmed": [
+     "8 blog articles",
+     "1,200 words",
+     "in 4 weeks"
+    ]
+   }
+  },
+  {
+   "id": "design-brand",
+   "category": "design",
+   "text": "Brand identity for a coffee roaster: logo, colour palette (dark brown and cream), Montserrat font, business card. Budget $900.",
+   "expect": {
+    "confirmed": [
+     "Brand identity",
+     "dark brown",
+     "Montserrat",
+     "$900"
+    ],
+    "not_missing": [
+     "design_branding",
+     "budget"
+    ]
+   }
+  },
+  {
+   "id": "contra-pages",
+   "category": "contradictory",
+   "text": "One page website please. It should have 6 pages: Home, About, Menu, Gallery, Blog, Contact.",
+   "expect": {
+    "confirmed": [
+     "One page",
+     "6 pages"
+    ],
+    "contradictions": [
+     "t-single_vs_multi_page"
+    ]
+   }
+  },
+  {
+   "id": "contra-scope",
+   "category": "contradictory",
+   "text": "Very simple app but with AI chatbot, payments, admin dashboard, live chat and multi-language. Budget $500. Need it next week.",
+   "expect": {
+    "confirmed": [
+     "chatbot",
+     "payments",
+     "$500"
+    ],
+    "unclear": [
+     "simple"
+    ],
+    "tensions": [
+     "t-simple-complex",
+     "t-budget-scope",
+     "t-deadline-scope"
+    ]
+   }
+  },
+  {
+   "id": "non-native",
+   "category": "non-native English",
+   "text": "Hello sir, I am wanting one website for my restaurant with online order facility. Budget is Rs. 40,000. Kindly do needful by 20th December 2027.",
+   "expect": {
+    "confirmed": [
+     "website",
+     "online order facility",
+     "Rs. 40,000",
+     "20th December 2027"
+    ],
+    "not_missing": [
+     "features",
+     "budget",
+     "deadline_milestones"
+    ]
+   }
+  },
+  {
+   "id": "short",
+   "category": "very short",
+   "text": "Logo pls",
+   "expect": {
+    "confirmed": [
+     "Logo"
+    ],
+    "missing": [
+     "budget",
+     "deadline_milestones"
+    ]
+   }
+  },
+  {
+   "id": "vague-all",
+   "category": "ambiguous",
+   "text": "Something nice and modern, user friendly, fast, affordable. Whatever you think is best.",
+   "expect": {
+    "unclear": [
+     "nice",
+     "modern",
+     "user friendly",
+     "affordable"
+    ],
+    "no_confirmed_deliverable": true,
+    "missing": [
+     "deliverables"
+    ]
+   }
+  },
+  {
+   "id": "acceptance",
+   "category": "acceptance",
+   "text": "Website must load in under 2 seconds and work on all major browsers. Source files and documentation at handover.",
+   "expect": {
+    "confirmed": [
+     "load in under 2 seconds",
+     "work on all major browsers",
+     "Source files"
+    ],
+    "not_missing": [
+     "acceptance_criteria",
+     "definition_of_done"
+    ]
+   }
+  },
+  {
+   "id": "responsibility",
+   "category": "responsibilities",
+   "text": "I will provide all photos and text. You will handle hosting and domain setup. Content will be approved by our marketing team.",
+   "expect": {
+    "confirmed": [
+     "I will provide all photos and text",
+     "You will handle hosting and domain setup"
+    ],
+    "not_missing": [
+     "content_ownership",
+     "responsibilities"
+    ]
+   }
+  },
+  {
+   "id": "dependency",
+   "category": "dependencies",
+   "text": "We can start once the contract is signed. Design depends on the brand guidelines from our agency.",
+   "expect": {
+    "confirmed": [
+     "once the contract is signed",
+     "depends on the brand guidelines"
+    ],
+    "not_missing": [
+     "dependencies"
+    ]
+   }
+  },
+  {
+   "id": "multi-deliv",
+   "category": "multiple",
+   "text": "We need a website, a logo, and 10 social media posts for launch. Budget $3,500 total.",
+   "expect": {
+    "confirmed": [
+     "website",
+     "logo",
+     "10 social media posts",
+     "$3,500"
+    ]
+   }
+  },
+  {
+   "id": "pii-mask",
+   "category": "privacy",
+   "text": "Call me on 07700 900123 or email sam.lee@example.org. Need a 1-page site for my bike repair shop. $600.",
+   "expect": {
+    "confirmed": [
+     "1-page"
+    ],
+    "no_pii_in_quotes": true
+   }
+  },
+  {
+   "id": "numbers-trap",
+   "category": "traps",
+   "text": "We have 3 locations and 40 staff. Need an intranet with 5 sections.",
+   "expect": {
+    "confirmed": [
+     "intranet",
+     "5 sections"
+    ],
+    "not_confirmed": [
+     "3 locations",
+     "40 staff"
+    ]
+   }
+  },
+  {
+   "id": "budget-per",
+   "category": "budget",
+   "text": "Pay $25 per hour, about 40 hours. Need WordPress fixes.",
+   "expect": {
+    "confirmed": [
+     "$25",
+     "WordPress"
+    ],
+    "budget_type": "rate"
+   }
+  },
+  {
+   "id": "time-relative",
+   "category": "dates",
+   "text": "Need the landing page tomorrow, and the full site within 3 weeks.",
+   "expect": {
+    "confirmed": [
+     "landing page",
+     "tomorrow",
+     "within 3 weeks"
+    ]
+   }
+  }
+ ],
+ "replies": [
+  {
+   "id": "reply-negative-budget",
+   "request": "I need a website for my bakery.",
+   "reply": "There is no budget limit.",
+   "expect": {
+    "changed": {
+     "budget": "confirmed"
+    }
+   }
+  },
+  {
+   "id": "reply-correction-deadline",
+   "request": "Need a logo by 10 March 2027. Budget $300.",
+   "reply": "Actually, the deadline is 24 March 2027.",
+   "expect": {
+    "changed": {
+     "deadline_milestones": "confirmed"
+    },
+    "corrected": [
+     "24 March 2027"
+    ]
+   }
+  },
+  {
+   "id": "reply-retraction",
+   "request": "We need a website and a mobile app. Budget $9,000.",
+   "reply": "We no longer need the mobile app.",
+   "expect": {
+    "retracted": [
+     "mobile app"
+    ]
+   }
+  },
+  {
+   "id": "reply-vague",
+   "request": "I need a website for my bakery.",
+   "reply": "Not sure yet, we'll see what works.",
+   "expect": {
+    "unchanged": [
+     "budget",
+     "deadline_milestones"
+    ]
+   }
+  },
+  {
+   "id": "reply-ambiguous-amount",
+   "request": "I need a website for my bakery.",
+   "reply": "Maybe around 5k?",
+   "expect": {
+    "not_confirmed": [
+     "budget"
+    ]
+   }
+  },
+  {
+   "id": "reply-no-integrations",
+   "request": "Need an online store for my candles.",
+   "reply": "No external integrations are needed.",
+   "expect": {
+    "changed": {
+     "integrations": "confirmed"
+    }
+   }
+  }
+ ]
+}

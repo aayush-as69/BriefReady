@@ -139,6 +139,9 @@ LEXICON = [
 LEXICON_BY_ID = {e["id"]: e for e in LEXICON}
 
 
+_SIGN_OFF = re.compile(r"[ \t]*(?:all the |with )?(?:best|kind|warm|warmest)(?: regards| wishes)?[ \t]*[,!.]?[ \t]*(?:\r?\n|$)", re.I)
+
+
 def find_vague(text, types=()):
     """Find vague phrases. Returns a list of dicts with exact offsets.
 
@@ -149,6 +152,7 @@ def find_vague(text, types=()):
         for m in entry["regex"].finditer(text):
             if m.end() > m.start():
                 found.append((m.start(), m.end(), entry, m))
+    found = [f for f in found if not _SIGN_OFF.match(text, text.rfind("\n", 0, f[0]) + 1)]
     found.sort(key=lambda t: (t[0], -(t[1] - t[0])))
     out, last_end = [], -1
     for start, end, entry, m in found:
