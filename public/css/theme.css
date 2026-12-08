@@ -322,3 +322,15 @@ h1, h2, h3, .brand-name { letter-spacing: -.025em; }
 .email-body { min-height: 260px; font-family: inherit; line-height: 1.5; }
 .email-actions { margin-top: 0; flex-wrap: wrap; }
 @media (max-width: 640px) { .email-names { grid-template-columns: 1fr; } }
+
+/* Brief organisation: search, priority, move between sections */
+.brief-find { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin: 4px 0 12px; }
+.brief-find .chips { margin: 0; }
+.brief-search { max-width: 260px; min-height: 36px; }
+.b-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
+.select-sm { font: inherit; font-size: 12.5px; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; background: #fff; padding: 4px 6px; min-height: 32px; max-width: 100%; }
+.select-sm:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.imp-tag { display: inline-block; margin-top: 4px; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 1px 8px; background: #eef2ff; color: #3730a3; }
+.b-item.imp-must .imp-tag { background: #fee2e2; color: #991b1b; }
+.b-restore { font-size: 12.5px; }
+@media (max-width: 640px) { .brief-search { max-width: none; width: 100%; } }

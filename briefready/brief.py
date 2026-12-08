@@ -35,6 +35,7 @@ _CATEGORY_SECTION = {
 }
 LABEL_TAG_MD = {"confirmed": "\u2714 Client-stated", "unclear": "\u25d0 Unclear", "missing": "\u2716 Missing",
                 "user": "\u270e User-added", "tension": "\u26a0 Potential tension", "reply": "\u2714 Client-stated (reply)"}
+IMPORTANCE = {"must": "Must have", "should": "Should have", "could": "Could have"}
 LABEL_TAG_TXT = {"confirmed": "[CLIENT-STATED]", "unclear": "[UNCLEAR]", "missing": "[MISSING]", "user": "[USER-ADDED]",
                  "tension": "[POTENTIAL TENSION]", "reply": "[CLIENT-STATED, FROM REPLY]"}
 
@@ -120,6 +121,7 @@ def sanitize_brief(brief):
                 "start": it.get("start") if isinstance(it.get("start"), int) else None,
                 "end": it.get("end") if isinstance(it.get("end"), int) else None,
                 "doc": _s(it.get("doc"), 20) if it.get("doc") else None, "edited": bool(it.get("edited")),
+                "importance": it.get("importance") if it.get("importance") in IMPORTANCE else None,
             })
         clean.append({"key": key, "title": SECTION_TITLES[key], "items": items})
     return clean
@@ -167,7 +169,11 @@ def _render_section(sec, md):
         return lines
     for it in sec["items"]:
         edited = " (edited)" if it.get("edited") and it["label"] != "user" else ""
-        lines.append(("- **%s** %s%s" % (tags[it["label"]], it["text"], edited)) if md else "  * %s %s%s" % (tags[it["label"]], it["text"], edited))
+        imp = IMPORTANCE.get(it.get("importance"))
+        tag = tags[it["label"]] + (" \u00b7 %s" % imp if imp and md else "")
+        if imp and not md:
+            tag += " [%s]" % imp.upper()
+        lines.append(("- **%s** %s%s" % (tag, it["text"], edited)) if md else "  * %s %s%s" % (tag, it["text"], edited))
         src = _source_line(it, md)
         if src:
             lines.append(("  - _%s_" % src) if md else "      %s" % src)

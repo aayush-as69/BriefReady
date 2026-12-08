@@ -16,6 +16,7 @@ function exportPayload(format, section) {
       key: s.key,
       items: s.items.filter((i) => i.text.trim()).map((i) => ({
         text: i.text, label: i.label, quote: i.quote, start: i.start, end: i.end, doc: i.doc, edited: i.edited,
+        importance: i.importance || undefined,
       })),
     })),
   };
@@ -43,6 +44,19 @@ async function runExport(format, section, action) {
 }
 
 // ------------------------------------------------------------------- brief
+export const IMPORTANCE = [["", "No priority set"], ["must", "Must have"], ["should", "Should have"], ["could", "Could have"]];
+
+// Moving keeps the entry object itself, so its label, source quotation, offsets and edit history travel with it.
+function moveToSection(sec, index, key) {
+  const target = state.brief.sections.find((s) => s.key === key);
+  if (!target || target === sec) return;
+  pushUndo();
+  const [item] = sec.items.splice(index, 1);
+  target.items.push(item);
+  toast(`Moved to “${target.title}”. Use Undo to move it back.`);
+  window.dispatchEvent(new CustomEvent("br:render", { detail: { focusSelector: `[data-bid="${item.id}"] textarea` } }));
+}
+
 function briefRow(sec, item, index) {
   const ta = h("textarea", { rows: "1", "aria-label": `${sec.title}: entry ${index + 1}` });
   ta.value = item.text;
@@ -52,9 +66,16 @@ function briefRow(sec, item, index) {
   });
   ta.addEventListener("input", () => {
     if (!ta._undone) { pushUndo(); ta._undone = true; }
+    if (item.source !== "user" && item.original == null) item.original = item.text; // the wording before the first edit
     item.text = ta.value;
     if (item.source !== "user") item.edited = true;
     autosize(ta);
+  });
+  ta.addEventListener("keydown", (e) => {
+    if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+      e.preventDefault();
+      moveKeyboard(e.key === "ArrowUp" ? -1 : 1);
+    }
   });
   requestAnimationFrame(() => autosize(ta));
   const move = (dir) => {
@@ -64,13 +85,35 @@ function briefRow(sec, item, index) {
     [sec.items[index], sec.items[j]] = [sec.items[j], sec.items[index]];
     window.dispatchEvent(new CustomEvent("br:render", { detail: { focusSelector: `[data-bid="${item.id}"] .${dir < 0 ? "btn-up" : "btn-down"}` } }));
   };
+  function moveKeyboard(dir) {
+    const j = index + dir;
+    if (j < 0 || j >= sec.items.length) return;
+    pushUndo();
+    [sec.items[index], sec.items[j]] = [sec.items[j], sec.items[index]];
+    toast(dir < 0 ? "Moved up" : "Moved down");
+    window.dispatchEvent(new CustomEvent("br:render", { detail: { focusSelector: `[data-bid="${item.id}"] textarea` } }));
+  }
+  const sectionSelect = h("select", { class: "select-sm b-move", "aria-label": `Move “${item.text.slice(0, 40) || "entry"}” to another section` },
+    state.brief.sections.map((s) => h("option", { value: s.key, selected: s.key === sec.key }, s.key === sec.key ? `In: ${s.title}` : `Move to: ${s.title}`)));
+  sectionSelect.addEventListener("change", () => moveToSection(sec, index, sectionSelect.value));
+  const importance = h("select", { class: "select-sm b-importance", "aria-label": "Priority of this entry" },
+    IMPORTANCE.map(([v, t]) => h("option", { value: v, selected: (item.importance || "") === v }, t)));
+  importance.addEventListener("change", () => { pushUndo(); item.importance = importance.value || undefined; rerender(); });
+  const restore = item.edited && item.original != null && item.original !== item.text
+    ? h("button", { type: "button", class: "btn btn-ghost btn-sm b-restore", onclick: () => {
+      pushUndo(); item.text = item.original; item.edited = false; delete item.original;
+      toast("Original wording restored"); rerender(`[data-bid="${item.id}"] textarea`);
+    } }, "Restore original wording")
+    : null;
   const btn = (cls, ic, label, fn, disabled) =>
     h("button", { type: "button", class: `btn btn-ghost btn-icon ${cls}`, "aria-label": label, title: label, disabled: disabled || false, onclick: fn }, icon(ic));
   const label = item.label;
-  return h("div", { class: `b-item ${label}`, dataset: { bid: item.id, key: "brief:" + item.id } },
-    h("div", null, badge(label)),
+  const cls = `b-item ${label}${item.edited ? " edited" : ""}${item.importance ? " imp-" + item.importance : ""}`;
+  return h("div", { class: cls, dataset: { bid: item.id, key: "brief:" + item.id } },
+    h("div", null, badge(label), item.importance ? h("span", { class: "imp-tag" }, IMPORTANCE.find(([v]) => v === item.importance)[1]) : null),
     h("div", null, ta,
-      item.edited && item.quote ? h("span", { class: "edited-tag" }, "Edited by you · source quote: “" + item.quote + "”") : item.edited ? h("span", { class: "edited-tag" }, "Edited by you") : null),
+      item.edited && item.quote ? h("span", { class: "edited-tag" }, "Edited by you · source quote: “" + item.quote + "”") : item.edited ? h("span", { class: "edited-tag" }, "Edited by you") : null,
+      h("div", { class: "b-meta" }, importance, sectionSelect, restore)),
     h("div", { class: "b-controls" },
       btn("btn-locate", "target", "Show source evidence for this entry", () => selectBriefItem(item)),
       btn("btn-up", "up", "Move up", () => move(-1), index === 0),

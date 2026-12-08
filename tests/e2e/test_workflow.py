@@ -323,3 +323,57 @@ def test_clarification_email_is_editable_and_copied_not_sent(page):
     page.click("#btn-email-regenerate")
     expect(page.locator("#email-panel .meta").first).to_contain_text("%d open question" % (n - 1))
     assert page.locator("#btn-email-mailto").get_attribute("href").startswith("mailto:?subject=")
+
+
+def test_brief_entries_can_be_prioritised_moved_searched_and_restored(page):
+    analyse_sample(page)
+    feat = page.locator("[data-bsec='features'] .b-item.confirmed").first
+    quote = feat.locator("textarea").input_value()
+    bid = feat.get_attribute("data-bid")
+    row = page.locator("[data-bid='%s']" % bid)
+    # priority
+    row.locator(".b-importance").select_option("must")
+    expect(row.locator(".imp-tag")).to_have_text("Must have")
+    # edit, then restore the client's original wording
+    row.locator("textarea").fill("Contact form with spam protection")
+    # move to another section: the entry keeps its label, priority, edit and source evidence
+    row.locator(".b-move").select_option("notes")
+    moved = page.locator("[data-bsec='notes'] [data-bid='%s']" % bid)
+    expect(moved).to_be_visible()
+    expect(moved).to_contain_text("source quote: “%s”" % quote)
+    expect(moved.locator(".imp-tag")).to_have_text("Must have")
+    expect(moved.locator(".b-restore")).to_be_visible()
+    moved.locator(".btn-locate").click()
+    expect(page.locator("#source-text mark.hl-selected")).to_have_text(quote)
+    # filters hide rows on screen only
+    page.click(".brief-progress button.chip:has-text('Must have')")
+    expect(page.locator("#brief-body .b-item:visible")).to_have_count(1)
+    page.click(".brief-progress button.chip:has-text('All')")
+    page.fill("#brief-search", "spam protection")
+    expect(page.locator("#brief-body .b-item:visible")).to_have_count(1)
+    expect(page.locator("#brief-search")).to_be_focused()
+    page.fill("#brief-search", "no such words anywhere")
+    expect(page.locator("#brief-filter-empty")).to_contain_text("No brief entries match")
+    page.fill("#brief-search", "")
+    with page.expect_download() as dl:
+        page.click("#btn-download-md")
+    md = open(dl.value.path(), encoding="utf-8").read()
+    notes = md.split("Additional notes")[1]
+    assert "Must have** Contact form with spam protection (edited)" in notes and "Source: “%s”" % quote in notes
+    assert "## 1. Project overview" in md  # the export always holds the whole brief
+    # restore wording, then undo twice to move it back
+    moved.locator(".b-restore").click()
+    expect(page.locator("[data-bid='%s'] textarea" % bid)).to_have_value(quote)
+    page.click("#btn-undo")
+    page.click("#btn-undo")
+    expect(page.locator("[data-bsec='features'] [data-bid='%s']" % bid)).to_be_visible()
+    # keyboard reorder
+    unresolved = page.locator("[data-bsec='unresolved']")
+    if unresolved.locator(".b-toggle[aria-expanded='false']").count():
+        unresolved.locator(".b-toggle").click()
+    deliv = unresolved.locator(".b-item")
+    second = deliv.nth(1).get_attribute("data-bid")
+    page.locator("[data-bid='%s'] textarea" % second).focus()
+    page.keyboard.press("Alt+ArrowUp")
+    expect(page.locator("[data-bsec='unresolved'] .b-item").first).to_have_attribute("data-bid", second)
+    expect(page.locator("[data-bid='%s'] textarea" % second)).to_be_focused()

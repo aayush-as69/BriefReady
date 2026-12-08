@@ -14,7 +14,10 @@ let busy = false, lastAnalysis = null;
 const rerender = () => window.dispatchEvent(new Event("br:render"));
 
 const NAV = [["input-view", "Original request"], ["workspace", "Analysis"], ["sec-brief", "Project brief"], ["sec-questions", "Client questions"], ["sec-reply", "Client reply"]];
-let current = "input-view", bFilter = "all";
+let current = "input-view", bFilter = "all", bQuery = "";
+// Kept across renders so typing in it never loses focus.
+const briefSearch = h("input", { type: "search", id: "brief-search", class: "input brief-search", placeholder: "Search the brief…", "aria-label": "Search brief entries", autocomplete: "off" });
+briefSearch.addEventListener("input", () => { bQuery = briefSearch.value.trim().toLowerCase(); applyBriefFilter(); });
 const RANK = { critical: 0, high: 0, medium: 1, low: 2 }, PRIO = { critical: "high", high: "high", medium: "medium", low: "low" };
 const nice = (k) => { const x = (k || "").replace(/_/g, " "); return x.charAt(0).toUpperCase() + x.slice(1); };
 const topicOf = (q) => { if (!q.category) return "Added by you"; const it = state.analysis.items.find((i) => i.category === q.category); return it ? it.category_label : nice(q.category); };
@@ -143,19 +146,46 @@ function syncBrief() {
       onclick: () => { prefs[id] = open; savePrefs(); rerender(); } }, open ? "▾" : "▸");
     $(".b-head", sec).prepend(btn);
   });
-  $$("#brief-body .b-item").forEach((r) => { const rep = r.classList.contains("reply"); r.classList.toggle("from-reply", rep); r.hidden = bFilter !== "all" && !(r.classList.contains(bFilter) || (bFilter === "confirmed" && rep)); });
-  secs.forEach((sec) => { const vis = $$(".b-item", sec).some((r) => !r.hidden) || (bFilter === "missing" && $(".b-tbc", sec)); sec.classList.toggle("f-empty", bFilter !== "all" && !vis); if ($(".b-tbc", sec)) $(".b-tbc", sec).hidden = bFilter !== "all" && bFilter !== "missing"; });
+  $$("#brief-body .b-item").forEach((r) => r.classList.toggle("from-reply", r.classList.contains("reply")));
   const done = secs.filter((s) => !$(".b-tbc", s)).length, pct = secs.length ? Math.round((done / secs.length) * 100) : 0;
   let card = $("#brief-progress");
   if (!card) { card = h("div", { id: "brief-progress", class: "brief-progress" }); $("#brief-body").before(card); }
   const all = secs.length && secs.every((s) => s.classList.contains("collapsed"));
+  const searching = document.activeElement === briefSearch, caret = briefSearch.selectionStart ?? briefSearch.value.length;
   card.replaceChildren(
     h("div", { class: "bp-top" }, h("strong", null, `${pct}% complete`), h("span", { class: "meta" }, `${done} of ${secs.length} sections have client-backed content · ${secs.length - done} still to be confirmed`),
       h("button", { type: "button", class: "btn btn-ghost btn-sm", onclick: () => { secs.forEach((s) => { prefs[$("h3", s).id] = !all; }); savePrefs(); rerender(); } }, all ? "Expand all" : "Collapse all")),
-    h("div", { class: "chips filters", role: "group", "aria-label": "Filter brief by status" }, [["all", "All"], ["confirmed", "Confirmed"], ["unclear", "Unclear"], ["missing", "Missing"], ["user", "Added by you"]].map(([k, t]) => h("button", { type: "button", class: "chip", "aria-pressed": String(bFilter === k), onclick: () => { bFilter = k; rerender(); } }, t))),
-    h("div", { class: "bp-bar", role: "progressbar", "aria-valuenow": String(pct), "aria-valuemin": "0", "aria-valuemax": "100" }, h("span")));
+    h("div", { class: "brief-find" },
+      h("div", { class: "chips filters", role: "group", "aria-label": "Filter brief by status" }, [["all", "All"], ["confirmed", "Confirmed"], ["unclear", "Unclear"], ["missing", "Missing"], ["user", "Added by you"], ["edited", "Edited"], ["must", "Must have"]].map(([k, t]) => h("button", { type: "button", class: "chip", "aria-pressed": String(bFilter === k), onclick: () => { bFilter = k; rerender(); } }, t))),
+      briefSearch),
+    h("div", { class: "bp-bar", role: "progressbar", "aria-valuenow": String(pct), "aria-valuemin": "0", "aria-valuemax": "100" }, h("span")),
+    h("p", { class: "empty", id: "brief-filter-empty", role: "status", hidden: true }));
   $("span", $(".bp-bar", card)).style.width = pct + "%";
-  if (secs.length && bFilter !== "all" && secs.every((s) => s.classList.contains("f-empty"))) card.append(h("p", { class: "empty" }, "No requirements have this status yet."));
+  if (searching) { briefSearch.focus(); briefSearch.setSelectionRange(caret, caret); }
+  applyBriefFilter();
+}
+
+// Filtering only hides rows on screen. Copy and export always include the whole brief.
+function applyBriefFilter() {
+  const secs = $$("#brief-body .b-section");
+  const match = (r) => {
+    const st = bFilter === "all" || (bFilter === "must" ? r.classList.contains("imp-must") : r.classList.contains(bFilter) || (bFilter === "confirmed" && r.classList.contains("reply")));
+    return st && (!bQuery || ($("textarea", r)?.value || "").toLowerCase().includes(bQuery));
+  };
+  const filtering = bFilter !== "all" || !!bQuery;
+  $$("#brief-body .b-item").forEach((r) => { r.hidden = !match(r); });
+  secs.forEach((sec) => {
+    const tbc = $(".b-tbc", sec), tbcShown = (bFilter === "all" || bFilter === "missing") && !bQuery;
+    if (tbc) tbc.hidden = !tbcShown;
+    const vis = $$(".b-item", sec).some((r) => !r.hidden) || (tbc && tbcShown);
+    sec.classList.toggle("f-empty", filtering && !vis);
+  });
+  const empty = $("#brief-filter-empty");
+  if (empty) {
+    const none = secs.length && filtering && secs.every((s) => s.classList.contains("f-empty"));
+    empty.hidden = !none;
+    empty.textContent = none ? (bQuery ? `No brief entries match “${briefSearch.value.trim()}”.` : "No requirements have this status yet.") : "";
+  }
 }
 
 const qText = (qs) => { const g = new Map(); qs.forEach((q) => { const t = topicOf(q); g.set(t, [...(g.get(t) || []), q]); }); let n = 0; return [...g].map(([t, l]) => `${t}\n${l.map((q) => `${++n}. ${q.text.trim()}`).join("\n")}`).join("\n\n"); };

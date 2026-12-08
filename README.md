@@ -36,8 +36,12 @@ summary” would quietly fill the gaps with guesses. BriefReady does the opposit
   scope) and direct contradictions (“one page” vs. “6 pages”, “no login” vs. “user accounts”), each with both verbatim quotes, a
   reason, and a clarification question. Potential tensions are never called impossible.
 - **Prioritised client questions** (Critical / High / Medium / Low, ≤ 8 shown, de-duplicated per decision), editable, copy one or all.
-- **Editable brief** (11 sections): edit, add your own requirement, delete, reorder, undo/redo; user-added entries are labelled
-  and clearly distinct from client-stated, unclear and missing entries.
+- **Editable brief** (11 sections): edit, add your own requirement, delete, reorder (buttons or Alt+↑/↓), undo/redo; user-added
+  entries are labelled and clearly distinct from client-stated, unclear and missing entries.
+- **Organise the brief**: mark entries Must / Should / Could have, move an entry to another section, filter by status
+  (confirmed, unclear, missing, added by you, edited, must have) or search the text, and restore the client’s original
+  wording after an edit. A moved or edited entry keeps its source quotation and character offsets. Filters only change what
+  is on screen; copy and export always contain the whole brief, with priorities included.
 - **Deliverables checklist** built only from verified Confirmed deliverables, with completion checkbox and editable notes.
 - **Answer-Back Loop**: paste the client’s reply → answers are extracted, quote-verified against the *reply*, and applied only
   to the matching unresolved decision. Negative answers (“no budget limit”), explicit corrections (“actually, the deadline is
