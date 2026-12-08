@@ -7,6 +7,7 @@ Run:  python -m playwright install chromium   (once)
       python -m pytest tests/e2e -q
 """
 import os
+import re
 import sys
 import threading
 
@@ -60,6 +61,12 @@ def page(browser, base_url):
     ctx.close()
 
 
+def source_text(page):
+    """The source document as a reader sees it, without the screen-reader classification labels."""
+    raw = page.locator("#source-text").inner_text()
+    return re.sub(r"\s+", " ", re.sub(r"\s*\[(?:Unclear|Confirmed|Missing|Selected)\]\s*", " ", raw)).strip()
+
+
 def analyse_sample(page):
     page.select_option("#sample-select", "website")
     expect(page.locator("#request-text")).to_have_value(WEBSITE["text"])
@@ -71,7 +78,7 @@ def test_input_validation_counter_and_clear(page):
     page.click("#btn-analyze")
     expect(page.locator("#input-error")).to_contain_text("empty")
     page.fill("#request-text", "Hello")
-    expect(page.locator("#char-count")).to_have_text("5 / 5,000")
+    expect(page.locator("#char-count")).to_have_text("5 / 20,000")
     page.click("#btn-clear")
     expect(page.locator("#request-text")).to_have_value("")
 
@@ -87,8 +94,7 @@ def test_full_journey(page):
     expect(page.locator("#ai-option")).to_be_hidden()
 
     # VERIFY / TRACE: clicking an item highlights its phrase in the untouched original ----------
-    original = page.locator("#source-text").inner_text()
-    assert "modern website for my bakery" in original.replace("[Unclear] ", "").replace("[Confirmed] ", "")
+    assert "modern website for my bakery" in source_text(page)
     page.locator(".item", has_text="contact form").first.locator(".item-main").click()
     selected = page.locator("#source-text mark.hl-selected")
     expect(selected).to_have_text("contact form")
@@ -103,14 +109,15 @@ def test_full_journey(page):
     expect(page.locator("#source-text mark.hl-selected")).to_have_count(0)
 
     # TENSIONS --------------------------------------------------------------------------------
-    expect(page.locator("#panel-tensions")).to_contain_text("No tensions were detected")
+    expect(page.locator("#sec-tensions")).to_be_hidden()  # the section only appears when a tension exists
 
     # BRIEF: edit, add, move, delete, undo -------------------------------------------------------
     deliverables = page.locator("[data-bsec='deliverables']")
     row = deliverables.locator(".b-item textarea").first
     row.fill("website (edited by me)")
-    expect(deliverables.locator(".edited-tag")).to_be_visible()
     page.locator("[data-bsec='features'] button:has-text('Add requirement')").click()
+    # the "edited" tag appears on the next render (typing does not re-render, so focus is kept)
+    expect(deliverables.locator(".edited-tag")).to_be_visible()
     new_row = page.locator("[data-bsec='features'] .b-item.user textarea")
     new_row.fill("Newsletter signup")
     expect(page.locator("[data-bsec='features'] .b-item.user")).to_contain_text("User-added")
@@ -120,6 +127,9 @@ def test_full_journey(page):
     expect(page.locator("[data-bsec='features'] .b-item.user textarea")).to_have_value("Newsletter signup")
     # fields without support say so explicitly
     expect(page.locator("[data-bsec='budget'] .b-tbc")).to_contain_text("To be confirmed — no supporting statement found.")
+    budget = page.locator("[data-bsec='budget']")
+    if budget.locator(".b-toggle[aria-expanded='false']").count():
+        budget.locator(".b-toggle").click()  # sections with nothing confirmed start collapsed
     page.locator("[data-bsec='budget'] .b-tbc").click()
     expect(page.locator("#inspector")).to_contain_text("To be confirmed")
     # clicking a client-stated brief entry highlights its phrase
@@ -160,12 +170,12 @@ def test_full_journey(page):
     expect(page.locator("#changes-list")).to_be_visible()
     changes = page.locator("#changes-list .change")
     assert changes.count() >= 3
-    expect(page.locator("#panel-reply")).to_contain_text("5 pages")
-    expect(page.locator("#panel-reply")).to_contain_text("still unresolved")
+    expect(page.locator("#reply-body")).to_contain_text("5 pages")
+    expect(page.locator("#reply-body")).to_contain_text("still unresolved")
     # original request is preserved; reply is a separate, verified document
     expect(page.locator(".doc-tab")).to_have_count(2)
     page.locator(".doc-tab", has_text="Original request").click()
-    assert "modern website for my bakery" in page.locator("#source-text").inner_text()
+    assert "modern website for my bakery" in source_text(page)
     page.locator("#changes-list .change button").first.click()
     expect(page.locator("#source-title")).to_have_text("Client reply 1")
     expect(page.locator("#source-text mark.hl-selected")).to_be_visible()
@@ -173,14 +183,16 @@ def test_full_journey(page):
     # CHANGE LOG ----------------------------------------------------------------------------------
     rows = page.locator("#change-log tbody tr")
     assert rows.count() >= 3
-    header = page.locator("#change-log thead").inner_text()
+    header = page.locator("#change-log thead").text_content()  # inner_text applies the CSS uppercase
     for col in ("Previous", "New", "Source quotation", "Reason"):
         assert col in header
     assert "Missing" in rows.first.inner_text() and "Confirmed" in rows.first.inner_text()
 
     # Brief reflects the update; unanswered decisions stay TBC -----------------------------------
-    expect(page.locator("[data-bsec='budget']")).to_contain_text("$600")
-    expect(page.locator("[data-bsec='features'] .b-tbc, [data-bsec='features'] .b-item").first).to_be_visible()
+    budget_values = page.evaluate("[...document.querySelectorAll(\"[data-bsec='budget'] textarea\")].map(t => t.value).join('|')")
+    assert "$600" in budget_values
+    assert page.locator("[data-bsec='budget'] .b-toggle").count() == 1  # re-renders never duplicate controls
+    assert page.locator("[data-bsec='features'] .b-tbc, [data-bsec='features'] .b-item").count() > 0  # may be collapsed
     expect(page.locator("[data-bsec='unresolved']")).to_contain_text("Missing")
 
 
@@ -189,15 +201,19 @@ def test_keyboard_and_basic_accessibility(page):
     # every button and form control has an accessible name
     names = page.evaluate("""() => [...document.querySelectorAll('button, input, select, textarea')]
         .filter(e => e.type !== 'hidden' && !e.closest('[hidden]'))
-        .map(e => (e.getAttribute('aria-label') || e.innerText || (e.labels && e.labels[0] && e.labels[0].innerText) || e.title || '').trim())""")
+        .map(e => (e.getAttribute('aria-label') || e.textContent || (e.labels && e.labels[0] && e.labels[0].textContent) || e.title || '').trim())""")
     assert all(names), names
     # every section is on the page and reachable from the header navigation
     for sec in ("#sec-brief", "#sec-questions", "#sec-reply"):
         expect(page.locator(sec)).to_be_visible()
     # classification is exposed as text, not colour alone
     assert page.locator(".item.confirmed .badge").first.inner_text().strip() == "Confirmed"
-    # focus is visible
-    page.focus("[data-nav='brief']")
+    # focus is visible when moving with the keyboard (:focus-visible does not apply after a mouse click)
+    for _ in range(3):
+        page.keyboard.press("Tab")
+        assert page.evaluate("document.activeElement !== document.body")
+        outline = page.evaluate("getComputedStyle(document.activeElement).outlineStyle")
+        assert outline != "none", page.evaluate("document.activeElement.outerHTML.slice(0, 120)")
     outline = page.evaluate("getComputedStyle(document.activeElement).outlineStyle")
     assert outline != "none"
 
@@ -209,6 +225,9 @@ def test_mobile_layout_stacks_panels(browser, base_url):
     pg.select_option("#sample-select", "logo")
     pg.click("#btn-analyze")
     expect(pg.locator("#workspace")).to_be_visible()
+    # wait for the smooth scroll and layout to settle before measuring (this test was flaky without it)
+    pg.wait_for_function("""() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))""")
+    pg.wait_for_timeout(600)
     src = pg.locator(".source-panel").bounding_box()
     work = pg.locator(".register-panel").bounding_box()
     assert work["y"] >= src["y"] + src["height"] - 1  # stacked, not side by side
@@ -268,3 +287,15 @@ def test_answer_back_shows_retractions_corrections_and_review_flags(page):
     expect(page.locator("#change-log")).to_contain_text("original request, chars")
     brief = page.evaluate("[...document.querySelectorAll('#brief-body textarea')].map(t => t.value).join('|')")
     assert "payment" not in brief and "₹50,000" in brief and "₹30,000" not in brief
+
+
+def test_upload_reads_text_on_the_server_and_rejects_fakes(page, tmp_path):
+    good = tmp_path / "client brief.txt"
+    good.write_text("I need a website for my bakery. Budget $500.", encoding="utf-8")
+    page.set_input_files("#file-input", str(good))
+    expect(page.locator("#request-text")).to_have_value("I need a website for my bakery. Budget $500.")
+    fake = tmp_path / "notes.txt"
+    fake.write_bytes(b"%PDF-1.7 fake")
+    page.set_input_files("#file-input", str(fake))
+    expect(page.locator("#input-error")).to_contain_text("PDF")
+    expect(page.locator("#request-text")).to_have_value("I need a website for my bakery. Budget $500.")  # unchanged

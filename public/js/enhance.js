@@ -1,6 +1,7 @@
 // UX layer on top of the existing renderers. Idempotent: re-applied after every render.
 import { state, undo, redo } from "./state.js";
 import { h, copyText, toast } from "./dom.js";
+import { api } from "./api.js";
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -24,20 +25,46 @@ const IMPACT = {
 };
 
 // ---------------------------------------------------------------- input
+const MAX_UPLOAD = 1_000_000;
+
+function toBase64(bytes) {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
 function setupInput() {
   const ta = $("#request-text"), card = $("#input-form");
+  const err = $("#input-error");
+  const fail = (message) => { err.textContent = message; err.hidden = false; toast(message, "error"); };
+  // The server checks the real file type, size and encoding (the browser's MIME type is not trusted),
+  // extracts the text in memory and stores nothing. The text is shown for review before any analysis.
   const load = async (file) => {
     if (!file) return;
-    if (!/\.(txt|md|text)$/i.test(file.name) && !(file.type || "").startsWith("text/")) return toast("Upload a .txt or .md file, or paste the text.", "error");
-    const max = state.config.max_chars || 5000, raw = await file.text();
-    ta.value = raw.slice(0, max);
-    ta.dispatchEvent(new Event("input", { bubbles: true }));
-    toast(raw.length > max ? `Loaded ${file.name} (trimmed to ${max} characters)` : `Loaded ${file.name}`);
+    err.hidden = true;
+    if (file.size > MAX_UPLOAD) return fail(`“${file.name}” is larger than ${MAX_UPLOAD / 1000} KB. Paste the relevant part of the text instead.`);
+    if (!file.size) return fail(`“${file.name}” is empty.`);
+    up.disabled = true;
+    up.textContent = "Reading file…";
+    try {
+      const res = await api("/api/extract-file", { filename: file.name, data: toBase64(new Uint8Array(await file.arrayBuffer())) });
+      ta.value = res.text;
+      ta.dispatchEvent(new Event("input", { bubbles: true }));
+      ta.focus();
+      toast(`Loaded ${res.filename} (${res.chars.toLocaleString()} characters). Review the text, then analyse.`);
+    } catch (e) {
+      fail(e.message);
+    } finally {
+      up.disabled = false;
+      up.textContent = "Upload file";
+      file.value = "";
+    }
   };
-  const file = h("input", { type: "file", id: "file-input", accept: ".txt,.md,text/plain", hidden: true });
-  const up = h("button", { type: "button", class: "btn btn-secondary btn-sm", id: "btn-upload", onclick: () => file.click() }, "Upload .txt / .md");
+  const file = h("input", { type: "file", id: "file-input", accept: ".txt,.md,.eml,.docx", hidden: true });
+  const up = h("button", { type: "button", class: "btn btn-secondary btn-sm", id: "btn-upload", "aria-describedby": "upload-hint", onclick: () => file.click() }, "Upload file");
+  const hint = h("span", { id: "upload-hint", class: "hint" }, ".txt, .md, .eml or .docx · read in memory, never stored");
   file.addEventListener("change", () => load(file.files[0]));
-  $(".sample-row").append(up, file);
+  $(".sample-row").append(up, hint, file);
   card.addEventListener("dragover", (e) => { e.preventDefault(); card.classList.add("dragging"); });
   card.addEventListener("dragleave", () => card.classList.remove("dragging"));
   card.addEventListener("drop", (e) => { e.preventDefault(); card.classList.remove("dragging"); load(e.dataTransfer.files[0]); });
@@ -108,9 +135,11 @@ function syncBrief() {
   const secs = $$("#brief-body .b-section");
   secs.forEach((sec) => {
     const id = $("h3", sec).id, open = isOpen(sec), n = $$(".b-item", sec).length;
+    $$(".b-count, .b-toggle", sec).forEach((el) => el.remove()); // idempotent: this runs after every render
+    const title = $("h3", sec).textContent.trim();
     $("h3", sec).append(h("span", { class: "b-count" }, n ? String(n) : "to confirm"));
     sec.classList.toggle("collapsed", !open);
-    const btn = h("button", { type: "button", class: "b-toggle", "aria-expanded": String(open), "aria-label": `Toggle ${$("h3", sec).textContent}`,
+    const btn = h("button", { type: "button", class: "b-toggle", "aria-expanded": String(open), "aria-label": `${open ? "Collapse" : "Expand"} ${title}`,
       onclick: () => { prefs[id] = open; savePrefs(); rerender(); } }, open ? "▾" : "▸");
     $(".b-head", sec).prepend(btn);
   });

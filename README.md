@@ -20,7 +20,7 @@ summary” would quietly fill the gaps with guesses. BriefReady does the opposit
 
 ## Features (all implemented and working)
 
-- **Paste → analyse**: 5,000-character limit, live counter, empty-input validation, Clear, loading state, 8 sample requests
+- **Paste or upload → analyse**: upload `.txt`, `.md`, `.eml` or `.docx` (read in memory, never stored), 20,000-character limit, live counter, empty-input validation, Clear, loading state, 8 sample requests
   (website, logo, mobile app, e-commerce, video editing, SEO, content creation, contradictory requirements).
 - **Deterministic rules engine** (Python, no API key): deliverables, quantities, dates/deadlines, budget, technologies,
   features, pages, responsibilities, dependencies, objectives, acceptance criteria, definition of done, design details,

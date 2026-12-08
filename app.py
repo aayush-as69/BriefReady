@@ -6,6 +6,7 @@ Production:    gunicorn app:app
 import os
 
 from flask import Flask, Response, jsonify, request, send_from_directory
+from werkzeug.exceptions import HTTPException
 
 from briefready import MAX_BODY_BYTES
 from briefready.api import SECURITY_HEADERS, handle
@@ -48,6 +49,14 @@ def security_headers(response):
 @app.errorhandler(413)
 def too_large(_):
     return jsonify({"error": "Request body is too large."}), 413
+
+
+@app.errorhandler(Exception)
+def unexpected(err):
+    # Never expose a stack trace or anything from the request.
+    if isinstance(err, HTTPException):
+        return jsonify({"error": "%s." % err.name}), err.code
+    return jsonify({"error": "Unexpected server error. Your text was not stored."}), 500
 
 
 @app.route("/api/<path:subpath>", methods=["GET", "POST", "OPTIONS"])

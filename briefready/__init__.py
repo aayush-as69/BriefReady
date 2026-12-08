@@ -6,5 +6,5 @@ A deterministic, privacy-first analysis engine. The package is pure Python
 
 __version__ = "1.0.0"
 
-MAX_CHARS = 5000          # maximum length of a pasted request or client reply
-MAX_BODY_BYTES = 400_000  # maximum size of any API request body
+MAX_CHARS = 20_000          # maximum length of a pasted or uploaded request, or a client reply
+MAX_BODY_BYTES = 2_000_000  # maximum size of any API request body (a 1 MB upload is ~1.4 MB as base64)

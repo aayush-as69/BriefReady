@@ -303,8 +303,9 @@ function initDraftRecovery() {
 function updateCounter() {
   const len = textarea.value.length;
   const max = state.config.max_chars;
-  counter.textContent = `${fmt(len)} / ${fmt(max)}` + (len >= max ? " — limit reached" : "");
+  counter.textContent = `${fmt(len)} / ${fmt(max)}` + (len > max ? ` — ${fmt(len - max)} over the limit` : len === max ? " — limit reached" : "");
   counter.classList.toggle("warn", len >= max * 0.9);
+  counter.classList.toggle("over", len > max);
 }
 
 function showError(message) {
@@ -438,7 +439,14 @@ async function analyse(event) {
     textarea.focus();
     return;
   }
+  if (text.length > state.config.max_chars) {
+    showError(`The request is ${fmt(text.length)} characters; the limit is ${fmt(state.config.max_chars)}. Remove ${fmt(text.length - state.config.max_chars)} characters (for example signatures or quoted older messages) and try again.`);
+    textarea.focus();
+    return;
+  }
   const button = $("#btn-analyze");
+  if (button.disabled) return; // a second click while analysing is ignored
+  if (state.analysis && !window.confirm("Analyse again? This replaces the current analysis, brief edits, answers and change log.")) return;
   const label = $(".btn-label", button);
   button.disabled = true;
   $("#input-form").setAttribute("aria-busy", "true");
@@ -450,10 +458,6 @@ async function analyse(event) {
     // The user's local date: relative dates ("tomorrow", "next Friday") are explained against it, never guessed.
     const referenceDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
     const result = await api("/api/analyze", { text, use_ai: useAi, reference_date: referenceDate });
-    if (state.analysis) {
-      const ok = true; // re-analysis replaces the session; the previous brief edits are discarded by design
-      if (!ok) return;
-    }
     startSession(text, result);
   } catch (err) {
     showError(err.message);

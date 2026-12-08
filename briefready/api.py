@@ -6,6 +6,8 @@ call it, so validation, CSRF checks and rate limiting live in exactly one place.
 
 Request bodies are never logged or stored.
 """
+import base64
+import binascii
 import json
 import os
 import re
@@ -15,7 +17,7 @@ from urllib.parse import urlparse
 
 from . import MAX_BODY_BYTES, MAX_CHARS, __version__
 from . import ai as ai_mod
-from . import answerback, brief as brief_mod, service, taxonomy
+from . import answerback, brief as brief_mod, files, service, taxonomy
 from .samples import SAMPLES
 
 SECURITY_HEADERS = {
@@ -195,6 +197,25 @@ def _reference_date(data):
     return value if isinstance(value, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", value) else None
 
 
+def _extract_file(data):
+    name = data.get("filename")
+    payload = data.get("data")
+    if not isinstance(name, str) or len(name) > 255:
+        raise ApiError(400, "'filename' must be a string of at most 255 characters.")
+    if not isinstance(payload, str):
+        raise ApiError(400, "'data' must be the file content encoded as base64.")
+    if len(payload) > (files.MAX_FILE_BYTES * 4) // 3 + 8:
+        raise ApiError(413, "The file is larger than %d KB. Paste the relevant part of the text instead." % (files.MAX_FILE_BYTES // 1000))
+    try:
+        raw = base64.b64decode(payload, validate=True)
+    except (binascii.Error, ValueError):
+        raise ApiError(400, "The upload was damaged in transit (invalid base64). Please try again.")
+    try:
+        return files.extract_text(name, raw, MAX_CHARS)
+    except files.FileError as err:
+        raise ApiError(err.status, err.message)
+
+
 def _analyze(data, client):
     text = _text(data, "text")
     use_ai = bool(data.get("use_ai"))
@@ -262,7 +283,7 @@ def handle(method, path, headers=None, body=b"", remote_addr="unknown"):
                 return 200, {"samples": SAMPLES}, extra
             raise ApiError(404, "Not found.")
         if method == "POST":
-            if path not in ("/api/analyze", "/api/answer", "/api/export"):
+            if path not in ("/api/analyze", "/api/answer", "/api/export", "/api/extract-file"):
                 raise ApiError(404, "Not found.")
             _check_origin(headers)
             if headers.get(CSRF_HEADER) != "1":
@@ -276,6 +297,8 @@ def handle(method, path, headers=None, body=b"", remote_addr="unknown"):
                 return 200, _analyze(data, remote_addr), extra
             if path == "/api/answer":
                 return 200, _answer(data), extra
+            if path == "/api/extract-file":
+                return 200, _extract_file(data), extra
             return 200, _export(data), extra
         raise ApiError(405, "Method not allowed.")
     except ApiError as err:

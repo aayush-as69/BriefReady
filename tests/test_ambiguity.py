@@ -198,3 +198,8 @@ def test_reply_dates_use_the_analysis_reference_date():
                                                     "reference_date": a["reference_date"]}, "reply-1", "We need it by next Friday.")
     it = next(i for i in res["analysis"]["items"] if i["category"] == "deadline_milestones")
     assert it["label"] == "unclear" and it["value"]["candidates"] == ["2027-03-05", "2027-03-12"]
+
+
+def test_absurdly_long_numbers_do_not_crash_budget_parsing():
+    assert extract._amounts("₹" + "9" * 400) == []
+    assert service.analyze("Budget ₹" + "9" * 4000)["items"] is not None

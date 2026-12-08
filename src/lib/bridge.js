@@ -4,7 +4,7 @@
 import { spawn } from "node:child_process";
 
 const PYTHON = process.env.PYTHON_BIN || "python3";
-const MAX_BODY = 400000;
+const MAX_BODY = 2000000;
 const AI_LIMIT = Number(process.env.RATE_LIMIT_AI_PER_MINUTE || 6);
 const aiHits = new Map();
 

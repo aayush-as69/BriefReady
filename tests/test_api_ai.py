@@ -7,7 +7,7 @@ from html.parser import HTMLParser
 import pytest
 
 import app as flask_app
-from briefready import MAX_CHARS, ai, api, service
+from briefready import MAX_BODY_BYTES, MAX_CHARS, ai, api, service
 
 HEADERS = {"Content-Type": "application/json", "X-BriefReady": "1"}
 REQUEST = "I need a modern website for my bakery. Deadline is tomorrow. Budget $500."
@@ -65,7 +65,7 @@ def test_input_validation(client):
     assert post(client, "/api/analyze", {"text": "a" * (MAX_CHARS + 1)}).status_code == 413
     assert post(client, "/api/analyze", {"text": "bad\x00text"}).status_code == 400
     assert post(client, "/api/nothing", {}).status_code == 404
-    big = post(client, "/api/analyze", "{" + " " * 500_000 + "}")
+    big = post(client, "/api/analyze", "{" + " " * MAX_BODY_BYTES + "}")
     assert big.status_code == 413
 
 

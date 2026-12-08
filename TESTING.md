@@ -20,9 +20,11 @@ cd /tmp && npm i jsdom && cd - && NODE_PATH=/tmp/node_modules python -m pytest t
 | `tests/test_draft_recovery.py` + `tests/js/draft.test.mjs` | Consent off by default, opt-in writes, restore round-trip, discard/clear, corrupt and unavailable storage, quota errors, oversized drafts, stale/cross-tab overwrite protection, duplicate-data avoidance, markup defaults |
 | `tests/e2e/jsdom_draft.cjs` (via `tests/test_draft_recovery.py`) | Draft recovery through the real UI and live API: nothing stored without consent, save + refresh + restore of brief edits, discard, clear, corrupt draft, blocked storage, newer draft from another tab (offered, never overwritten), consent withdrawn in another tab, same-origin requests only |
 | `tests/test_ambiguity.py` | Explicit vs relative dates, day/month-ambiguous formats, “next Friday”, durations, missing year, time zones, pinned reference date; budgets without currency, lakh ranges, fixed/estimate/maximum/range, shared range units; vague, approximate and en-dash range counts; reference date through the API and replies |
+| `tests/test_validation.py` | Uploads (UTF-8/UTF-16 BOM, invalid UTF-8, PDF/PNG/EXE/.doc/RTF, zip renamed to .txt, fake .docx, zip bomb, entity declarations, damaged docx, .eml plain/HTML with addresses dropped, path-like names, size/char/base64 limits, CSRF), malformed/missing JSON fields, invalid UTF-8 bodies, limit boundaries, oversized bodies, no stack traces, static path traversal, JSON 404/405, pathological inputs at the limit, no client content in logs |
+| `tests/test_jsdom_journeys.py` | Runs `tests/e2e/jsdom_smoke.cjs` and `jsdom_draft.cjs` against a live server when Node + jsdom are installed |
 | `tests/test_golden_corpus.py` | **30-request golden corpus** (`tests/golden_corpus.json`) with per-request expectations plus invariants checked on every request |
 | `tests/e2e/test_workflow.py` | Real-browser journey: paste → analyse → verify → review → edit brief → questions → copy/export → client reply → change log; keyboard tab navigation; accessible names; mobile stacking |
-| `tests/e2e/jsdom_smoke.cjs` | The same journey against the real front-end code in jsdom (no browser needed). **Currently out of date:** it still targets the old tab layout and does not bundle `enhance.js`, so it fails; `tests/e2e/jsdom_harness.cjs` holds the working bundler for new jsdom tests |
+| `tests/e2e/jsdom_smoke.cjs` | The main journey against the real front-end code in jsdom (no browser needed): validation, over-limit input, double submit, tracing, tensions, brief edit/undo, export, reply, change log, XSS. Shares `jsdom_harness.cjs` with the draft journey |
 
 ## Critical acceptance checks
 
@@ -45,6 +47,15 @@ cd /tmp && npm i jsdom && cd - && NODE_PATH=/tmp/node_modules python -m pytest t
 - `tests/e2e/jsdom_smoke.cjs` (same journey, real front-end modules, live Flask API): **all checks passed**
   (`cd /tmp && npm i jsdom`, start `python app.py`, then `NODE_PATH=/tmp/node_modules node tests/e2e/jsdom_smoke.cjs`).
 - Next.js host: `next typegen`, `tsc --noEmit` and `next build` pass; the preview health check passes.
+
+## Results recorded for input validation (Feature 4)
+
+- `python -m pytest` with jsdom and Playwright 1.63 + Chromium available: **306 passed, 0 failed**, in four consecutive runs.
+- `python -m pytest --ignore=tests/e2e` without jsdom: **296 passed, 2 skipped** (the jsdom journeys).
+- The older browser tests were repaired against the current single-page layout rather than loosened: the source-text check
+  strips screen-reader labels, collapsed sections are expanded before clicking, the change-log header is read as text, the
+  focus check now uses the keyboard (`:focus-visible`), and the mobile layout test waits for scrolling to settle (0 of 8
+  runs failed after the change). One real bug was found this way: section toggles were duplicated on every render.
 
 ## Results recorded for draft recovery (Feature 1 follow-up)
 

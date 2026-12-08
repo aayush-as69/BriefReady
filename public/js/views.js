@@ -178,7 +178,7 @@ export function renderQuestions() {
       h("ul", { class: "items", style: "margin-top:8px" }, state.deferred.map((q, i) =>
         h("li", { class: "q-item" },
           h("div", { class: "q-top" }, priorityBadge(q.priority),
-            h("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: () => {
+            h("button", { type: "button", class: "btn btn-secondary btn-sm", "aria-label": `Add to the question list: ${q.text.slice(0, 80)}`, onclick: () => {
               pushUndo();
               state.questions.push({ ...q, text: q.text });
               state.deferred.splice(i, 1);

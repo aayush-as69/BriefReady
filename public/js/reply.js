@@ -65,7 +65,7 @@ export function renderReply() {
   const unresolved = state.analysis.items.filter((i) => i.label === "missing" || i.label === "unclear").length;
   root.append(h("p", null, "Paste the client’s answer to your questions. BriefReady only updates decisions the client explicitly answered, corrected, retracted or ruled out with a negative answer, verifies every quotation against the reply, and leaves everything else exactly as it was."));
   root.append(h("p", { class: "hint", style: "margin-top:6px" }, `${unresolved} decision${unresolved === 1 ? " is" : "s are"} still unresolved. The original request is never changed.`));
-  const ta = h("textarea", { id: "reply-text", class: "textarea", rows: "6", maxlength: "5000", placeholder: "Paste the client’s reply here…", "aria-describedby": "reply-error" });
+  const ta = h("textarea", { id: "reply-text", class: "textarea", rows: "6", placeholder: "Paste the client’s reply here…", "aria-describedby": "reply-error" });
   const preview = h("div", { id: "reply-preview", class: "reply-preview", hidden: true });
   const err = h("p", { id: "reply-error", class: "error", role: "alert", hidden: true });
   const sampleReply = (state.samples.find((s) => s.text === state.text) || {}).reply;
@@ -74,6 +74,13 @@ export function renderReply() {
     err.hidden = true;
     if (!ta.value.trim()) {
       err.textContent = "Please paste the client’s reply first.";
+      err.hidden = false;
+      ta.focus();
+      return;
+    }
+    const max = state.config.max_chars;
+    if (ta.value.length > max) {
+      err.textContent = `The reply is ${fmt(ta.value.length)} characters; the limit is ${fmt(max)}. Remove ${fmt(ta.value.length - max)} characters and try again.`;
       err.hidden = false;
       ta.focus();
       return;

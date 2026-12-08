@@ -1,6 +1,6 @@
 // Session state. Nothing here is persisted: it lives in memory for this tab only.
 export const state = {
-  config: { ai_available: false, max_chars: 5000 },
+  config: { ai_available: false, max_chars: 20000 },
   samples: [],
   text: "",
   analysis: null,

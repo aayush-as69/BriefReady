@@ -219,6 +219,8 @@ def _amounts(quote):
     vals = []
     for v, mult in raw:
         v *= mult or 1
+        if not 0 <= v < 1e15:  # "99999...9" or inf: not a budget anyone wrote on purpose
+            continue
         vals.append(int(v) if v == int(v) else v)
     return vals
 
