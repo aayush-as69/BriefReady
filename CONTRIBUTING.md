@@ -30,6 +30,8 @@ python -m pytest
 
 ## Pull requests
 
-- Keep changes focused; update README/ARCHITECTURE/TESTING when behaviour changes. Document what actually exists.
+- Keep changes focused; update the README, `docs/` (user guide, API, configuration, limitations), ARCHITECTURE and TESTING
+  when behaviour changes. Document what actually exists.
+- If you change the UI, run `python scripts/screenshots.py` so the screenshots in `docs/screenshots/` still match.
 - All tests must pass: `python -m pytest`. If you touch the UI, run `tests/e2e` (or the jsdom smoke test).
 - Don’t claim accuracy numbers from the synthetic corpus.
