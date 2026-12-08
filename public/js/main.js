@@ -2,6 +2,7 @@ import "./enhance.js";
 // BriefReady front end: boot, paste/analyse flow, tabs, and rendering orchestration.
 import { $, h, icon, badge, fmt, toast } from "./dom.js";
 import { api } from "./api.js";
+import { installResilience } from "./resilience.js";
 import { state, resetSession, counts } from "./state.js";
 import {
   CONSENT_KEY, DRAFT_KEY, applyDraft, browserStorage, buildSnapshot, clearDraft, isStale, newSessionId,
@@ -457,7 +458,7 @@ async function analyse(event) {
     const now = new Date();
     // The user's local date: relative dates ("tomorrow", "next Friday") are explained against it, never guessed.
     const referenceDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-    const result = await api("/api/analyze", { text, use_ai: useAi, reference_date: referenceDate });
+    const result = await api("/api/analyze", { text, use_ai: useAi, reference_date: referenceDate }, { timeoutMs: useAi ? 90000 : 30000 });
     startSession(text, result);
   } catch (err) {
     showError(err.message);
@@ -485,7 +486,27 @@ function newAnalysis() {
   if (draftConsent) setDraftStatus("On — nothing saved yet. Your next draft will be stored in this browser only.");
 }
 
+async function loadConfig() {
+  $("#boot-retry")?.remove();
+  try {
+    const [config, samples] = await Promise.all([api("/api/config"), api("/api/samples")]);
+    state.config = config;
+    state.samples = samples.samples;
+    $("#ai-option").hidden = !config.ai_available;
+    $("#version").textContent = "v" + config.version;
+    $("#sample-select").replaceChildren($("#sample-select option") || "", ...state.samples.map((s) => h("option", { value: s.id }, s.label)));
+    textarea.maxLength = config.max_chars;
+    updateCounter();
+    showError("");
+  } catch (err) {
+    // Pasting still works; the examples and limits arrive once the server answers.
+    showError(err.message);
+    $("#input-error").after(h("button", { type: "button", class: "btn btn-secondary btn-sm", id: "boot-retry", onclick: loadConfig }, "Try again"));
+  }
+}
+
 async function boot() {
+  installResilience();
   initDraftRecovery();
   $("#draft-consent").addEventListener("change", toggleDraftConsent);
   $("#btn-draft-clear").addEventListener("click", clearSavedDraft);
@@ -512,18 +533,7 @@ async function boot() {
     textarea.focus();
   });
   updateCounter();
-  try {
-    const [config, samples] = await Promise.all([api("/api/config"), api("/api/samples")]);
-    state.config = config;
-    state.samples = samples.samples;
-    $("#ai-option").hidden = !config.ai_available;
-    $("#version").textContent = "v" + config.version;
-    $("#sample-select").append(...state.samples.map((s) => h("option", { value: s.id }, s.label)));
-    textarea.maxLength = config.max_chars;
-    updateCounter();
-  } catch (err) {
-    showError(err.message);
-  }
+  await loadConfig();
 }
 
 boot();

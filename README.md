@@ -74,6 +74,10 @@ summary” would quietly fill the gaps with guesses. BriefReady does the opposit
   controls, live announcements, a focus-trapped presentation dialog, reduced-motion support and reflow down to 320 px.
   Checked with axe-core in 12 app states and keyboard-only browser tests (see TESTING.md); this is automated checking,
   not a formal accessibility audit.
+- **Error recovery**: if the server cannot be reached, is slow (30 s, 90 s with AI), returns an error page or rate-limits
+  you, or the browser goes offline, the app says so in plain words, keeps everything you typed and edited, and lets you
+  try again; nothing is retried behind your back. An offline banner explains what still works. Unexpected script errors
+  show a notice instead of failing silently, and are logged only to your own browser console.
 - **Privacy**: no account, no database, no server-side storage, no request-body logging. Local storage is used only after
   explicit consent and is never sent to a server; it is not encrypted.
 
@@ -185,6 +189,15 @@ only on the server, length limits, strict input validation, text-only rendering 
 is opt-in, stays in the browser’s `localStorage`, is never transmitted, and is deleted when consent is turned off. See
 [SECURITY.md](SECURITY.md).
 
+## Browser support
+
+Current Chrome, Edge, Firefox and Safari (desktop and mobile; Safari 15 or later). The app needs JavaScript modules; a
+browser without them, or with JavaScript turned off, shows a short message instead of a blank page. Features newer
+browsers add are optional: without IntersectionObserver the section menu simply does not highlight; without the async
+clipboard API copying falls back to the older method or asks you to copy by hand; without `inert` the presentation
+hides the page behind it from screen readers with `aria-hidden`; without full-screen support that button is not shown;
+without local storage, draft recovery says it is unavailable and everything else works.
+
 ## Known limitations
 
 - **English only**, and rule-based: unusual phrasing is missed (it will show up as Missing/not detected, never as a false Confirmed).
@@ -208,8 +221,8 @@ is opt-in, stays in the browser’s `localStorage`, is never transmitted, and is
 - Tensions are heuristics (see `tension.py`); “no tension detected” does not prove there is none.
 - The optional AI path has been tested with a fake transport (schema validation, fabricated quotes, masking, fallback) but **not
   against the live Anthropic API** in the build environment.
-- Browser-level (Playwright) tests are included but could not be executed in the build sandbox (missing system libraries for
-  Chromium); the same journey was verified there with a jsdom smoke test. Run `pytest tests/e2e` on a normal machine.
+- Browser tests run in Chromium only (Playwright). Firefox and Safari behaviour is covered by feature guards and a jsdom run
+  without the newer browser features, not by running those browsers.
 - Rate limiting is in-memory per process.
 - Undo/redo covers brief, checklist and questions edits in the current tab session only. Draft recovery, when explicitly enabled,
   persists the current working state in the browser; it is not encrypted and must not be relied on for confidential material on a

@@ -89,8 +89,10 @@ function setupNav() {
     ...NAV.map(([id, label]) => h("button", { type: "button", dataset: { target: id }, onclick: () => go(id) }, label, h("span", { class: "side-count" }))));
   document.body.append(nav);
   document.body.classList.add("has-side");
-  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) mark(e.target.id); }), { rootMargin: "-25% 0px -65% 0px" });
-  NAV.forEach(([id]) => io.observe(document.getElementById(id)));
+  if (typeof IntersectionObserver === "function") { // only highlights the current section; navigation works without it
+    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) mark(e.target.id); }), { rootMargin: "-25% 0px -65% 0px" });
+    NAV.forEach(([id]) => io.observe(document.getElementById(id)));
+  }
   $(".topbar").prepend(h("button", { type: "button", class: "btn btn-secondary btn-menu", id: "btn-menu", "aria-label": "Toggle section menu", "aria-expanded": "false", onclick: (e) => { const o = document.body.classList.toggle("menu-open"); e.currentTarget.setAttribute("aria-expanded", String(o)); } }, "☰ Menu"));
   $(".topbar").after(h("nav", { class: "stepper", id: "stepper", "aria-label": "Workflow progress" }));
   const actions = $(".topbar-actions");

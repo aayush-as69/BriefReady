@@ -146,7 +146,13 @@ export function openPresentation() {
       h("div", { class: "p-bar", "aria-hidden": "true" }, h("span")),
       btn("btn-primary p-next", "Next →", () => go(deck.index + 1))));
   deck = { slides: buildSlides(), index: 0, sources: false, opener: document.activeElement, overlay };
-  [...document.body.children].forEach((el) => { if (el !== overlay) { el.dataset.pInert = el.inert ? "1" : ""; el.inert = true; } });
+  const hasInert = "inert" in HTMLElement.prototype; // older browsers: hide the page from assistive technology instead
+  [...document.body.children].forEach((el) => {
+    if (el === overlay) return;
+    el.dataset.pInert = (el.inert ? "1" : "") + "|" + (el.getAttribute("aria-hidden") || "");
+    if (hasInert) el.inert = true;
+    else el.setAttribute("aria-hidden", "true");
+  });
   document.body.append(overlay);
   document.body.classList.add("presenting");
   document.addEventListener("keydown", onKey);
@@ -160,7 +166,13 @@ export function closePresentation() {
   document.removeEventListener("keydown", onKey);
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   overlay.remove();
-  [...document.body.children].forEach((el) => { if ("pInert" in el.dataset) { el.inert = el.dataset.pInert === "1"; delete el.dataset.pInert; } });
+  [...document.body.children].forEach((el) => {
+    if (!("pInert" in el.dataset)) return;
+    const [inert, hidden] = el.dataset.pInert.split("|");
+    if ("inert" in HTMLElement.prototype) el.inert = inert === "1";
+    if (hidden) el.setAttribute("aria-hidden", hidden); else el.removeAttribute("aria-hidden");
+    delete el.dataset.pInert;
+  });
   document.body.classList.remove("presenting");
   if (opener && opener.isConnected) opener.focus();
 }

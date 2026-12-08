@@ -400,3 +400,11 @@ body.presenting { overflow: hidden; }
   .topbar, .stepper { position: static; } /* a sticky header would cover a third of a small screen */
 }
 @media print { [data-bsec-root] { grid-template-columns: 1fr 1fr; } }
+
+/* Error recovery and compatibility notices */
+.app-status { position: sticky; top: 0; z-index: 60; display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 10px 24px; background: #eef2ff; color: #1e293b; border-bottom: 1px solid var(--line); }
+.app-status.error { background: #fef2f2; color: #7f1d1d; }
+.app-status.warn { background: #fffbeb; color: #78350f; }
+.app-status.ok { background: #f0fdf4; color: #14532d; }
+.legacy-note { margin: 0; padding: 14px 24px; background: #fef2f2; color: #7f1d1d; font-weight: 600; }
+#boot-retry { margin-top: 8px; }

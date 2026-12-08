@@ -36,7 +36,7 @@ def base_url():
 
 
 @pytest.mark.skipif(not _jsdom_available(), reason="jsdom is not installed (npm i jsdom, then set NODE_PATH)")
-@pytest.mark.parametrize("script", ["jsdom_smoke.cjs", "jsdom_draft.cjs"])
+@pytest.mark.parametrize("script", ["jsdom_smoke.cjs", "jsdom_draft.cjs", "jsdom_compat.cjs"])
 def test_jsdom_journey(script, base_url):
     env = dict(os.environ, BASE_URL=base_url)
     result = subprocess.run([NODE, os.path.join(ROOT, "tests", "e2e", script)],

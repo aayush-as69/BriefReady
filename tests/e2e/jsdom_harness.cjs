@@ -7,7 +7,7 @@ const { JSDOM } = require("jsdom");
 
 const ROOT = path.resolve(__dirname, "../../public");
 const BASE = process.env.BASE_URL || "http://127.0.0.1:5000";
-const ORDER = ["dom", "api", "state", "draft", "source", "views", "brief", "reply", "present", "enhance", "main"];
+const ORDER = ["dom", "api", "state", "draft", "source", "views", "brief", "reply", "present", "resilience", "enhance", "main"];
 
 function bundle() {
   let out = "const __m = {};\n";
@@ -27,21 +27,30 @@ const tick = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 
 // Loads the app in a fresh window. `storage` seeds localStorage (simulating a reload in the same
 // browser); `blockStorage` makes localStorage throw, as in a locked-down or sandboxed browser.
-async function openApp({ storage = {}, blockStorage = false, confirm = () => true } = {}) {
+// `legacy` drops browser features the app must not depend on: IntersectionObserver, the async clipboard,
+// AbortController, `inert` and fullscreen, as in older or locked-down browsers.
+async function openApp({ storage = {}, blockStorage = false, confirm = () => true, legacy = false } = {}) {
   const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8").replace(/<script[^>]*><\/script>/, "");
   const dom = new JSDOM(html, { runScripts: "outside-only", pretendToBeVisual: true, url: BASE + "/" });
   const w = dom.window;
   const errors = [];
   const requests = [];
   w.addEventListener("error", (e) => errors.push(e.message));
-  w.fetch = (url, opts) => { requests.push(String(url)); return fetch(new URL(url, BASE + "/").href, opts); };
+  // jsdom's AbortSignal is not Node's, so the timeout signal is dropped here (the server always answers in tests).
+  w.fetch = (url, opts) => { requests.push(String(url)); return fetch(new URL(url, BASE + "/").href, opts && { ...opts, signal: undefined }); };
   let clip = "";
-  Object.defineProperty(w.navigator, "clipboard", { value: { writeText: async (t) => { clip = t; } } });
+  if (!legacy) Object.defineProperty(w.navigator, "clipboard", { value: { writeText: async (t) => { clip = t; } } });
   w.HTMLElement.prototype.scrollIntoView = function () {};
   w.confirm = confirm;
   w.URL.createObjectURL = () => "blob:x"; w.URL.revokeObjectURL = () => {};
   w.requestAnimationFrame = (f) => setTimeout(f, 0);
-  w.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} };
+  if (legacy) {
+    w.AbortController = undefined;
+    Reflect.deleteProperty(w.HTMLElement.prototype, "inert");
+    Object.defineProperty(w.document, "fullscreenEnabled", { value: false });
+  } else {
+    w.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} };
+  }
   if (blockStorage) {
     Object.defineProperty(w, "localStorage", { configurable: true, get() { throw new w.DOMException("blocked", "SecurityError"); } });
   } else {

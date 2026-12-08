@@ -30,6 +30,8 @@ cd /tmp && npm i jsdom axe-core && cd - && NODE_PATH=/tmp/node_modules python -m
 | `tests/test_eval_corpus.py` + `tests/eval_corpus.json` | **Expanded evaluation corpus**: 36 more requests (INR lakhs, EUR “1.500”, GBP, no currency, ambiguous/partial dates, quarters, holidays, hyphenated and vague counts, bullet lists, e-mail signatures, chat-style text, exclusions, existing systems, integrations, contradictions, non-native English, very short and fully vague requests) and 6 client replies, checked by `briefready/evaluation.py`; the golden corpus runs through the same checker; a meta-test proves wrong expectations fail. `python scripts/evaluate.py --write` regenerates `EVALUATION.md` |
 | `tests/test_golden_corpus.py` | **30-request golden corpus** (`tests/golden_corpus.json`) with per-request expectations plus invariants checked on every request |
 | `tests/e2e/test_accessibility.py` | **axe-core** scan (WCAG A/AA + best practice) of 12 states: landing, empty app, empty-submit error, draft consent, analysed, email panel, brief search with no results, reply preview, change log, presentation, contradictions, phone width; keyboard-only paste-and-analyse with skip link and focus placed on the results; full Tab walk with no trap, no repeated stop, visible focus on every stop and no positive tabindex; brief editing, Alt+↓ reordering and the email panel by keyboard (focus returns to its button, `aria-expanded` kept in step); presentation keeps focus inside and restores it; no horizontal scrolling at 320 px (workspace and presentation); reduced motion; error and toast announcements |
+| `tests/e2e/test_recovery.py` | Server unreachable, 502 error page, 429, unreadable JSON, a request that never answers (Playwright clock: times out after 30 s), going offline and back (banner, editing continues, reply text kept), export and email failures leave the brief untouched, start-up failure with “Try again”, unexpected script errors show a notice and keep the work, `nomodule`/`noscript` fallbacks |
+| `tests/e2e/jsdom_compat.cjs` (via `tests/test_jsdom_journeys.py`) | The app in a browser without IntersectionObserver, the async clipboard, AbortController, `inert` and fullscreen: starts, analyses, copies with the fallback, presents with `aria-hidden` instead of `inert`, restores on close, no script errors |
 | `tests/e2e/test_workflow.py` | Real-browser journey: paste → analyse → verify → review → edit brief → questions → copy/export → client reply → change log; keyboard tab navigation; accessible names; mobile stacking |
 | `tests/e2e/jsdom_smoke.cjs` | The main journey against the real front-end code in jsdom (no browser needed): validation, over-limit input, double submit, tracing, tensions, brief edit/undo, export, reply, change log, XSS. Shares `jsdom_harness.cjs` with the draft journey |
 
@@ -54,6 +56,14 @@ cd /tmp && npm i jsdom axe-core && cd - && NODE_PATH=/tmp/node_modules python -m
 - `tests/e2e/jsdom_smoke.cjs` (same journey, real front-end modules, live Flask API): **all checks passed**
   (`cd /tmp && npm i jsdom`, start `python app.py`, then `NODE_PATH=/tmp/node_modules node tests/e2e/jsdom_smoke.cjs`).
 - Next.js host: `next typegen`, `tsc --noEmit` and `next build` pass; the preview health check passes.
+
+## Results recorded for error recovery and browser compatibility (Feature 11)
+
+- `python -m pytest` with jsdom, axe-core, Playwright 1.63 + Chromium and `pdftotext`: **393 passed, 0 failed**.
+- Fixed: the section menu crashed the whole UI layer in a browser without IntersectionObserver; requests had no time
+  limit, so a hung server left “Analysing…” spinning forever; a failed start-up left the sample list empty with no way to
+  retry short of reloading; a non-JSON error page produced a generic message; going offline was never explained;
+  unexpected errors were silent; old browsers and disabled JavaScript showed a blank page.
 
 ## Results recorded for accessibility and keyboard tests (Feature 10)
 
