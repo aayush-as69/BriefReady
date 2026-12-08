@@ -40,8 +40,10 @@ summary” would quietly fill the gaps with guesses. BriefReady does the opposit
   and clearly distinct from client-stated, unclear and missing entries.
 - **Deliverables checklist** built only from verified Confirmed deliverables, with completion checkbox and editable notes.
 - **Answer-Back Loop**: paste the client’s reply → answers are extracted, quote-verified against the *reply*, and applied only
-  to the matching unresolved decision. Unanswered decisions stay unresolved, the original is preserved, and a session
-  **change log** records previous/new classification, previous/new value, source quotation, and reason.
+  to the matching unresolved decision. Negative answers (“no budget limit”), explicit corrections (“actually, the deadline is
+  May 20”) and retractions (“ignore the deadline I mentioned”) are recognised without rewriting unrelated decisions. Unanswered
+  decisions stay unresolved, the original is preserved, and a session **change log** records previous/new classification,
+  previous/new value, source quotation, and reason.
 - **Copy & export**: copy whole brief, copy any section, copy one/all questions, download Markdown or plain text (checklist
   state, “To be confirmed” fields and classification labels preserved).
 - **Optional local draft recovery**: off by default. When the user explicitly enables it, the request, analysis, brief edits,
@@ -85,7 +87,7 @@ briefready/
   taxonomy.py              Decision taxonomy (data) + applicability/priority helpers
   lexicon.py               Vague-term lexicon
   preprocess.py            Whitespace normalisation, sentences, contact masking
-  extract.py               Dates, numbers, quantities, budget
+  extract.py               Dates, numbers, quantities, budget, negative/retraction/correction signals
   engine.py                Rules engine (Confirmed/Unclear items, Missing detection, de-duplication)
   verifier.py              Independent quote-integrity verifier
   tension.py               Tension / contradiction detector
@@ -163,11 +165,15 @@ is opt-in, stays in the browser’s `localStorage`, is never transmitted, and is
 
 - **English only**, and rule-based: unusual phrasing is missed (it will show up as Missing/not detected, never as a false Confirmed).
   Detection quality is measured only on a 30-request *synthetic* corpus — this is **not** a claim of real-world accuracy.
-- Answer-back matches replies to decisions **by taxonomy category**, one reply item per open decision. A colour in a reply can,
+- Answer-back matches ordinary replies to decisions **by taxonomy category**, one reply item per open decision. A colour in a reply can,
   for example, resolve an open “design” question even though it does not define a tone word. Always review the change log.
-- Replies that retract or change something already Confirmed (“actually, move the deadline to May 20”) are shown as
-  *information not matched to an open question*; they do not rewrite Confirmed items.
-- Negative answers (“no budget limit”, “no preference”) are not interpreted.
+- Negative answers (“no budget limit”, “no deadline”) are applied only when the phrase names the decision area explicitly.
+  Ambiguous forms such as a bare “no preference” are listed as unmatched rather than guessed.
+- Corrections (“actually, the deadline is May 20”) replace a statement that was already Confirmed only when a correction cue
+  is present and the new quotation verifies. Retractions (“ignore the deadline I mentioned”) reopen the decision and remove its
+  brief/checklist entry. If a correction or retraction could refer to more than one earlier statement, nothing is changed.
+- Corrections and retractions are matched by category, known value and keywords. An unusually vague instruction such as
+  “ignore my last message” is shown as unmatched instead of guessing which statement was meant.
 - Tensions are heuristics (see `tension.py`); “no tension detected” does not prove there is none.
 - The optional AI path has been tested with a fake transport (schema validation, fabricated quotes, masking, fallback) but **not
   against the live Anthropic API** in the build environment.
@@ -180,8 +186,8 @@ is opt-in, stays in the browser’s `localStorage`, is never transmitted, and is
 
 ## Future roadmap
 
-Multi-language lexicons; user-editable taxonomy file; answer-back question numbering (“1. … 2. …”); handling of retractions and
-negative answers; PDF/DOCX export; shareable read-only briefs (opt-in, encrypted); larger real-world evaluation corpus.
+Multi-language lexicons; user-editable taxonomy file; answer-back question numbering (“1. … 2. …”); broader natural-language
+correction phrasing; PDF/DOCX export; shareable read-only briefs (opt-in, encrypted); larger real-world evaluation corpus.
 
 ## AI and external-service disclosures
 

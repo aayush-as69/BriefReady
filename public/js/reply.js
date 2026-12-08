@@ -31,7 +31,7 @@ function changeCard(ch) {
 export function renderReply() {
   const root = h("div");
   const unresolved = state.analysis.items.filter((i) => i.label === "missing" || i.label === "unclear").length;
-  root.append(h("p", null, "Paste the client’s answer to your questions. BriefReady only updates decisions the client explicitly answered, verifies every quotation against the reply, and leaves everything else exactly as it was."));
+  root.append(h("p", null, "Paste the client’s answer to your questions. BriefReady only updates decisions the client explicitly answered, corrected, retracted or ruled out with a negative answer, verifies every quotation against the reply, and leaves everything else exactly as it was."));
   root.append(h("p", { class: "hint", style: "margin-top:6px" }, `${unresolved} decision${unresolved === 1 ? " is" : "s are"} still unresolved. The original request is never changed.`));
   const ta = h("textarea", { id: "reply-text", class: "textarea", rows: "6", maxlength: "5000", placeholder: "Paste the client’s reply here…", "aria-describedby": "reply-error" });
   const preview = h("div", { id: "reply-preview", class: "reply-preview", hidden: true });
@@ -88,7 +88,7 @@ export function renderReply() {
     if (res.unmatched.length) {
       root.append(h("h3", { class: "section-title" }, "Information not matched to an open question"));
       root.append(h("p", { class: "hint" }, "These statements were verified but did not answer any open decision, so they were not applied."));
-      root.append(h("ul", { class: "items", style: "margin-top:8px" }, res.unmatched.map((u) => h("li", { class: "item" }, h("div", { class: "item-body", style: "padding-top:8px" }, h("span", { class: "badge badge-cat" }, u.category_label), h("span", { class: "quote" }, "“" + u.quote + "”"))))));
+      root.append(h("ul", { class: "items", style: "margin-top:8px" }, res.unmatched.map((u) => h("li", { class: "item" }, h("div", { class: "item-body", style: "padding-top:8px" }, h("span", { class: "badge badge-cat" }, u.category_label), h("span", { class: "quote" }, "“" + u.quote + "”"), u.reason ? h("p", { class: "meta" }, u.reason) : null)))));
     }
     root.append(h("p", { class: "meta", style: "margin-top:12px" }, `${res.unresolved_remaining} decision${res.unresolved_remaining === 1 ? "" : "s"} remain unresolved.`));
   }
@@ -135,8 +135,19 @@ async function applyReply(replyText, pending) {
   });
   res.changes.forEach((ch) => {
     const item = state.analysis.items.find((i) => i.id === ch.item_id);
-    if (item && item.label === "confirmed" && item.category === "deliverables" && !state.checklist.some((k) => k.item_id === item.id)) {
-      state.checklist.push({ id: "k-" + item.id, item_id: item.id, name: item.quote, quote: item.quote, start: item.start, end: item.end, doc: item.doc, description: "", done: false, source: "extracted" });
+    const idx = state.checklist.findIndex((k) => k.item_id === ch.item_id);
+    if (!item || item.label === "missing") {
+      // A retracted deliverable must not stay on the checklist.
+      if (idx >= 0 && state.checklist[idx].source !== "user") state.checklist.splice(idx, 1);
+      return;
+    }
+    if (item.label === "confirmed" && item.category === "deliverables") {
+      if (idx < 0) {
+        state.checklist.push({ id: "k-" + item.id, item_id: item.id, name: item.quote, quote: item.quote, start: item.start, end: item.end, doc: item.doc, description: "", done: false, source: "extracted" });
+      } else if (state.checklist[idx].source !== "user") {
+        // Keep the user's tick/notes, but use the corrected wording and source.
+        Object.assign(state.checklist[idx], { name: item.quote, quote: item.quote, start: item.start, end: item.end, doc: item.doc });
+      }
     }
   });
 

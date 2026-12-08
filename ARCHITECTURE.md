@@ -21,6 +21,7 @@ paste ─► api.analyze ─► service.analyze
 reply ─► api.answer ─► answerback.apply_reply
                           ├─ verifier.verify_items(all docs, client-sent items)   (never trusts the round trip)
                           ├─ engine.extract_items(reply) + verifier against the reply text
+                          ├─ extract negative answers / correction cues / retraction instructions
                           ├─ match by taxonomy category; one reply item resolves at most one open decision
                           └─ returns changes (change-log rows), brief operations, new questions/tensions
 export ─► api.export ─► brief.render_export (Markdown / text), after sanitising the client-supplied brief
@@ -37,6 +38,11 @@ export ─► api.export ─► brief.render_export (Markdown / text), after san
 ```
 
 `start`/`end` are offsets into the **original, unmodified** document text (`text[start:end] == quote`).
+
+Answer-back distinguishes three extra reply signals, all quote-verified against the reply before use: an explicit **negative
+answer** (`kind: negative`, e.g. “no budget limit”), an **explicit correction** (a correction cue in the same sentence permits
+replacing a Confirmed item), and a **retraction** (the targeted item becomes Missing again and its brief/checklist entry is
+removed). A corrected item keeps `history` entries for the values it replaced; nothing is recalled from outside the reply text.
 
 ## Modules
 

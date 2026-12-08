@@ -217,6 +217,136 @@ def _currency(quote):
     return None
 
 
+# ------------------------------------------------ answer-back signals
+# Explicit negative answers ("no budget limit", "no deadline") are statements
+# the client made, not absences of information. Each pattern is deliberately
+# narrow: it must name both the decision area and a negative form.
+_NEGATIVE_PATTERNS = [
+    ("budget", r"(?<![\w-])no\s+(?:fixed|set|specific|particular|strict|hard)?\s*budget\s+(?:limit|cap|ceiling|constraint|restriction)(?![\w-])"),
+    ("budget", r"(?<![\w-])(?:the\s+)?budget\s+is\s+(?:flexible|open|unlimited|not\s+fixed|not\s+set)(?![\w-])"),
+    ("budget", r"(?<![\w-])no\s+limit\s+on\s+(?:the\s+)?budget(?![\w-])"),
+    ("budget", r"(?<![\w-])money\s+is\s+no\s+object(?![\w-])"),
+    ("deadline_milestones", r"(?<![\w-])no\s+(?:specific\s+|fixed\s+|set\s+|hard\s+|strict\s+|particular\s+|real\s+)?(?:deadline|due\s+date|timeline|delivery\s+date|date\s+in\s+mind)(?![\w-])"),
+    ("deadline_milestones", r"(?<![\w-])no\s+rush(?:\s+at\s+all)?(?![\w-])"),
+    ("deadline_milestones", r"(?<![\w-])not\s+(?:in\s+a\s+|in\s+any\s+)?rush(?![\w-])"),
+    ("deadline_milestones", r"(?<![\w-])(?:the\s+)?deadline\s+is\s+(?:flexible|open|not\s+fixed|not\s+set)(?![\w-])"),
+    ("deadline_milestones", r"(?<![\w-])flexible\s+(?:on|with)\s+(?:the\s+)?(?:deadline|timeline|date|schedule)(?![\w-])"),
+    ("deadline_milestones", r"(?<![\w-])whenever\s+(?:works|is\s+fine|you\s+can|you(?:'re|\u2019re|\s+are)\s+ready)(?![\w-])"),
+    ("deadline_milestones", r"(?<![\w-])no\s+time\s+(?:limit|constraint|pressure)(?![\w-])"),
+    ("design_branding", r"(?<![\w-])no\s+(?:(?:specific|particular|real|existing)\s+)?(?:design|brand|colour|color|style)\s+(?:preferences?|guidelines?)(?![\w-])"),
+    ("design_branding", r"(?<![\w-])no\s+(?:existing\s+)?brand\s+(?:guidelines?|identity)(?![\w-])"),
+    ("design_branding", r"(?<![\w-])(?:we|i)\s+(?:do\s+not|don't|don\u2019t)\s+have\s+(?:any\s+)?(?:brand\s+guidelines?|brand\s+identity|design\s+preferences?|existing\s+logo)(?![\w-])"),
+    ("features", r"(?<![\w-])no\s+(?:specific\s+|particular\s+|extra\s+|additional\s+|special\s+)?(?:features?|functionality|functions?)(?![\w-])"),
+    ("content_ownership", r"(?<![\w-])(?:we|i)\s+(?:do\s+not|don't|don\u2019t)\s+have\s+(?:any\s+)?(?:content|copy|images?|photos?|brand\s+assets?|footage)(?![\w-])"),
+    ("technical_requirements", r"(?<![\w-])no\s+(?:specific\s+|particular\s+|special\s+)?(?:technical\s+)?(?:requirements?|stack|technology)(?:\s+preferences?)?(?![\w-])"),
+    ("technical_requirements", r"(?<![\w-])no\s+(?:technology|tech)\s+preference(?![\w-])"),
+    ("platform_deployment", r"(?<![\w-])no\s+(?:specific\s+|particular\s+)?(?:platform|hosting|domain)\s+(?:preferences?|requirements?)(?![\w-])"),
+    ("integrations", r"(?<![\w-])no\s+(?:specific\s+|particular\s+)?(?:integrations?|external\s+services|third[- ]party\s+services)(?![\w-])"),
+    ("dependencies", r"(?<![\w-])no\s+(?:third[- ]party\s+)?dependencies(?![\w-])"),
+    ("acceptance_criteria", r"(?<![\w-])no\s+(?:specific\s+)?(?:acceptance\s+criteria|revisions?|revision\s+rounds?)(?![\w-])"),
+]
+_NEGATIVE_RX = [(cat, re.compile(src, re.I)) for cat, src in _NEGATIVE_PATTERNS]
+
+_RETRACT_CUE = re.compile(
+    r"(?<![\w-])(?:please\s+)?(?:ignore|disregard|forget|scratch|drop|cancel|remove|retract|withdraw|strike)\b", re.I)
+_RETRACT_STATE = re.compile(
+    r"(?<![\w-])(?:(?:the|my|our|that|this)\s+)?(?P<target>[^.;!?\n]{1,80}?)\s+"
+    r"(?:no\s+longer\s+(?:applies|matters|relevant)|does(?:n't|n\u2019t| not)\s+apply|"
+    r"is\s+(?:cancelled|canceled|withdrawn|retracted|off))(?![\w-])", re.I)
+
+_CORRECTION_RX = re.compile(
+    r"(?<![\w-])(?:actually|in\s+fact|correction|correct|to\s+correct|i\s+(?:meant|mean)|rather\s+than|"
+    r"instead(?:\s+of)?|changed?\s+my\s+mind|change\s+(?:the|my|our|it)|update\s+(?:the|my|our|it)|"
+    r"revis(?:e|ed)\s+(?:the|my|our|it)|move\s+(?:the|my|our|it)|make\s+it|sorry|my\s+mistake|"
+    r"mistake|wrong|no\s+longer)(?![\w-])", re.I)
+
+
+def find_negative_answers(text):
+    """Find explicit negative answers such as "no budget limit" or "no deadline".
+
+    Returns ``{quote, start, end, category}`` dicts with exact offsets. Overlapping
+    matches for the same category keep the longest span; matches for different
+    categories are kept separately so the caller can decide.
+    """
+    found, seen = [], set()
+    for cat, rx in _NEGATIVE_RX:
+        for m in rx.finditer(text):
+            key = (cat, m.start(), m.end())
+            if key in seen:
+                continue
+            seen.add(key)
+            found.append({"quote": text[m.start():m.end()], "start": m.start(), "end": m.end(), "category": cat})
+    found.sort(key=lambda r: (r["start"], -(r["end"] - r["start"])))
+    out, last = [], {}
+    for r in found:
+        prev = last.get(r["category"])
+        if prev and r["start"] < prev["end"]:
+            if (r["end"] - r["start"]) > (prev["end"] - prev["start"]):
+                out[out.index(prev)] = r
+                last[r["category"]] = r
+            continue
+        out.append(r)
+        last[r["category"]] = r
+    return sorted(out, key=lambda r: r["start"])
+
+
+def find_retractions(text):
+    """Find retractions such as "ignore the deadline I mentioned".
+
+    Returns ``{quote, start, end, target, target_start, target_end}``. The quote
+    is always an exact slice of ``text``; ``target`` identifies what the client
+    wants withdrawn so the caller can match it to an existing item.
+    """
+    out, spans = [], []
+    from .preprocess import clause_end
+
+    def add(start, end, target_start, target_end):
+        if any(start < e and s < end for s, e in spans):
+            return
+        spans.append((start, end))
+        out.append({"quote": text[start:end], "start": start, "end": end,
+                    "target": text[target_start:target_end].strip(),
+                    "target_start": target_start, "target_end": target_end})
+
+    for m in _RETRACT_CUE.finditer(text):
+        before = text[max(0, m.start() - 20):m.start()].lower()
+        if re.search(r"(?:don'?t|do\s+not|never)\s*$", before):
+            continue  # "don't forget the deadline" is a reminder, not a retraction
+        end = clause_end(text, m.end(), 90)
+        target_start = m.end()
+        while target_start < end and text[target_start].isspace():
+            target_start += 1
+        lead = re.match(r"(?:the|my|our|that|this|any|previous|earlier|last|whole)\s+", text[target_start:end], re.I)
+        if lead:
+            target_start += lead.end()
+        if target_start < end:
+            add(m.start(), end, target_start, end)
+    for m in _RETRACT_STATE.finditer(text):
+        add(m.start(), m.end(), m.start("target"), m.end("target"))
+    return sorted(out, key=lambda r: r["start"])
+
+
+def find_correction_cues(text):
+    """Return spans of phrases that signal the client is correcting something."""
+    return [{"start": m.start(), "end": m.end(), "quote": text[m.start():m.end()]} for m in _CORRECTION_RX.finditer(text)]
+
+
+def is_old_value(text, start, end):
+    """Does the span look like the *old* value in a correction?
+
+    Handles "not $500", "instead of May 10" and "from May 10 to May 20".
+    """
+    span = text[start:end].lower()
+    if span.startswith("from ") and re.search(r"\bto\b", text[end:end + 40], re.I):
+        return True
+    prefix = text[max(0, start - 24):start].lower()
+    if re.search(r"(?:not|instead\s+of|rather\s+than|no\s+longer|isn'?t|wasn'?t|aren'?t|weren'?t)\s*$", prefix):
+        return True
+    if re.search(r"\bfrom\s*$", prefix) and re.search(r"\bto\b", text[end:end + 30], re.I):
+        return True
+    return False
+
+
 def find_budget(text, sentences=None):
     """Find explicit money amounts.
 

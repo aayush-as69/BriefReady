@@ -232,6 +232,9 @@ def extract_items(text, doc="request"):
         else:
             c.add("confirmed", "features", "feature", m.start(), m.end())
 
+    for n in extract.find_negative_answers(text):
+        c.add("confirmed", n["category"], "negative", n["start"], n["end"], negative=True)
+
     for m in _NAMED_PAGE_RX.finditer(text):
         c.add("confirmed", "pages_screens", "page", m.start(), m.end())
     for lm in _PAGE_LIST_BEFORE.finditer(text):
@@ -266,6 +269,24 @@ def extract_items(text, doc="request"):
 
     items = dedupe(c.items)
     return items, types, sentences
+
+
+def extract_reply_signals(text, doc="reply"):
+    """Retraction instructions in a client reply.
+
+    These are not analysis items: they tell the answer-back loop which earlier
+    statement to withdraw. They still go through the normal verifier, so every
+    instruction must be an exact quotation of the reply.
+    """
+    out = []
+    for r in extract.find_retractions(text):
+        out.append({
+            "label": "confirmed", "category": "retraction", "kind": "retraction",
+            "text": r["quote"], "quote": r["quote"], "start": r["start"], "end": r["end"],
+            "doc": doc, "source": "rules", "verified": False, "verification": None,
+            "occurrences": 1, "target": r["target"],
+        })
+    return out
 
 
 def _extract_lists(c, text):
