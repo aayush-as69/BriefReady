@@ -1,8 +1,15 @@
 """Vercel deployment: the Flask app must serve everything, with no database.
 
-Regression test for a Vercel build that detected the unused Next.js preview files and failed with
-"DATABASE_URL is required". The bundle check copies only the files vercel.json keeps and runs the app from that copy.
+Regression tests for two Vercel failures:
+
+1. The build picked up the unused Next.js preview files and failed with "DATABASE_URL is required".
+2. The deployed site answered {"error": "Not Found."} at "/", because Vercel's Python builder leaves every
+   ``public/`` folder out of the function bundle unless ``includeFiles`` brings it back.
+
+The bundle test copies only the files the builder would keep (its built-in excludes, then our excludeFiles,
+then includeFiles) and runs the app from that copy.
 """
+import fnmatch
 import json
 import os
 import shutil
@@ -11,16 +18,43 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+# Built-in excludes of @vercel/python (39.x, packFunctionBundle -> predefinedExcludes).
+BUILDER_EXCLUDES = [".git/**", ".gitignore", "**/.vercel/**", ".pnpm-store/**", "**/node_modules/**", "**/.next/**",
+                    "**/.nuxt/**", "**/.venv/**", "**/venv/**", "**/__pycache__/**", "**/.mypy_cache/**",
+                    "**/.ruff_cache/**", "**/public/**", "**/pnpm-lock.yaml", "**/yarn.lock", "**/package-lock.json"]
+
 
 def config():
     with open(os.path.join(ROOT, "vercel.json"), encoding="utf-8") as fh:
         return json.load(fh)
 
 
-def excluded_prefixes(cfg):
-    pattern = cfg["builds"][0]["config"]["excludeFiles"]
-    assert pattern.startswith("{") and pattern.endswith("}")
-    return [p[:-3] for p in pattern[1:-1].split(",") if p.endswith("/**") and not p.startswith("**")]
+def globs(value):
+    value = value or ""
+    return value[1:-1].split(",") if value.startswith("{") and value.endswith("}") else [value] if value else []
+
+
+def matches(path, pattern):
+    if pattern.startswith("**/"):
+        return matches(path, pattern[3:]) or fnmatch.fnmatch(path, pattern)
+    if pattern.endswith("/**"):
+        return path.startswith(pattern[:-3] + "/")
+    return fnmatch.fnmatch(path, pattern)
+
+
+def bundle_files():
+    """Relative paths the Python builder would put in the function, following its order of rules."""
+    build = config()["builds"][0]["config"]
+    excludes = BUILDER_EXCLUDES + globs(build.get("excludeFiles"))
+    includes = globs(build.get("includeFiles"))
+    kept = set()
+    for base, dirs, files in os.walk(ROOT):
+        dirs[:] = [d for d in dirs if d not in (".git", "node_modules")]
+        for name in files:
+            rel = os.path.relpath(os.path.join(base, name), ROOT).replace(os.sep, "/")
+            if any(matches(rel, p) for p in includes) or not any(matches(rel, p) for p in excludes):
+                kept.add(rel)
+    return kept
 
 
 def test_vercel_builds_only_the_flask_app():
@@ -31,27 +65,23 @@ def test_vercel_builds_only_the_flask_app():
 
 
 def test_vercel_bundle_keeps_what_the_app_needs():
-    dropped = excluded_prefixes(config())
-    for needed in ("app.py", "requirements.txt", "briefready/api.py", "public/index.html", "public/landing.html"):
-        assert not any(needed.startswith(d + "/") for d in dropped), needed
-    assert "src" in dropped  # the Next.js preview files (and their database client) are left out
+    kept = bundle_files()
+    for needed in ("app.py", "requirements.txt", "briefready/api.py", "public/index.html", "public/landing.html",
+                   "public/js/main.js", "public/css/styles.css"):
+        assert needed in kept, needed
+    assert not any(f.startswith(("src/", "tests/", "docs/")) for f in kept)  # Next.js preview (and its database client) left out
 
 
 def test_app_runs_from_the_vercel_bundle_without_a_database(tmp_path):
-    dropped = set(excluded_prefixes(config()))
-    for name in os.listdir(ROOT):
-        if name in dropped or name.startswith(".") or name == "__pycache__":
-            continue
-        src = os.path.join(ROOT, name)
-        if os.path.isdir(src):
-            shutil.copytree(src, tmp_path / name, ignore=shutil.ignore_patterns("__pycache__"))
-        else:
-            shutil.copy2(src, tmp_path / name)
+    for rel in bundle_files():
+        dest = tmp_path / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(os.path.join(ROOT, rel), dest)
     script = (
         "from app import app\n"
         "c = app.test_client()\n"
-        "assert c.get('/').data == open('public/landing.html', 'rb').read()\n"
-        "r = c.get('/'); assert r.status_code == 200 and 'Content-Security-Policy' in r.headers\n"
+        "r = c.get('/'); assert r.status_code == 200, r.data[:200]\n"
+        "assert r.data == open('public/landing.html', 'rb').read() and 'Content-Security-Policy' in r.headers\n"
         "assert c.get('/app').status_code == 200\n"
         "assert c.get('/js/main.js').status_code == 200\n"
         "r = c.get('/api/health?check=full'); assert r.status_code == 200, r.get_json()\n"

@@ -5,11 +5,15 @@
       "src": "app.py",
       "use": "@vercel/python",
       "config": {
+        "includeFiles": "public/**",
         "excludeFiles": "{.git/**,node_modules/**,.next/**,src/**,tests/**,docs/**,scripts/**,**/__pycache__/**}"
       }
     }
   ],
   "routes": [
-    { "src": "/(.*)", "dest": "app.py" }
+    {
+      "src": "/(.*)",
+      "dest": "app.py"
+    }
   ]
 }
