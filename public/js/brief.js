@@ -57,6 +57,24 @@ function reorder(sec, index, dir, focusCls) {
   rerender({ focusSelector: `[data-bid="${item.id}"] ${focusCls ? "." + focusCls : "textarea"}` });
 }
 
+// After an editing session the row's status, edit marker and change count are redrawn in place. A full
+// re-render would move focus away from wherever the user just tabbed or clicked to.
+// The textarea itself is never replaced, so typing, the caret and focus are not disturbed.
+function refreshRow(row, sec, item, index) {
+  if (!row || !row.isConnected) return;
+  const fresh = briefRow(sec, item, index);
+  row.className = fresh.className;
+  for (const part of [".b-line", ".b-meta"]) {
+    const old = row.querySelector(part), next = fresh.querySelector(part);
+    if (!old || !next) continue;
+    const active = document.activeElement;
+    const cls = active && old.contains(active) && [...active.classList].find((c) => /^b-/.test(c));
+    old.replaceWith(next);
+    if (cls) { const again = next.querySelector("." + cls); if (again) again.focus({ preventScroll: true }); }
+  }
+  window.dispatchEvent(new CustomEvent("br:edited"));
+}
+
 // ------------------------------------------------------------------ one entry
 function briefRow(sec, item, index) {
   const ta = h("textarea", { rows: "1", class: "b-text", "aria-label": `${sec.title}: entry ${index + 1}` });
@@ -70,8 +88,12 @@ function briefRow(sec, item, index) {
     if (!ta._undone) { pushUndo(); ta._undone = true; }
     if (item.source !== "user" && item.original == null) item.original = item.text; // the wording before the first edit
     item.text = ta.value;
+    const becameEdited = item.source !== "user" && !item.edited;
     if (item.source !== "user") item.edited = true;
     autosize(ta);
+    // Show "Edited by you" at once, not on leaving the field, so the layout does not shift under the next click.
+    if (becameEdited) refreshRow(ta.closest(".b-item"), sec, item, index);
+    else window.dispatchEvent(new CustomEvent("br:edited"));
   });
   // One history event per editing session (on leaving the field), not per keystroke.
   ta.addEventListener("change", () => {
@@ -80,6 +102,7 @@ function briefRow(sec, item, index) {
         const origin = (item.history || []).find((e) => e.type === "added");
         if (origin) origin.to = item.text;
       } else logEvent(item, { type: "edited", by: "you", from: ta._before, to: item.text });
+      refreshRow(ta.closest(".b-item"), sec, item, index);
     }
     ta._before = item.text;
   });

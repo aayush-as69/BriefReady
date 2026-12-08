@@ -158,6 +158,8 @@ function renderAll(detail) {
 }
 
 window.addEventListener("br:render", (e) => renderAll(e.detail));
+// Typing does not re-render (focus and the caret stay put), but the header must still show that Undo is available.
+window.addEventListener("br:edited", () => { paintChrome(); if (draftEnabled()) scheduleSave(); });
 window.addEventListener("br:navigate", (e) => setView(e.detail.view, { focus: e.detail.focus, focusHeading: !e.detail.focus }));
 
 // ------------------------------------------------------------------ evidence rail (drawer below 1280px)

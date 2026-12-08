@@ -51,6 +51,8 @@ export function pushUndo() {
   state.undo.push(snapshot());
   if (state.undo.length > 80) state.undo.shift();
   state.redo = [];
+  // Typing pushes an undo step without re-rendering; this lets the header enable Undo straight away.
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("br:edited"));
 }
 
 export function undo() {
