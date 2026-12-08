@@ -32,6 +32,7 @@ cd /tmp && npm i jsdom axe-core && cd - && NODE_PATH=/tmp/node_modules python -m
 | `tests/e2e/test_accessibility.py` | **axe-core** scan (WCAG A/AA + best practice) of 12 states: landing, empty app, empty-submit error, draft consent, analysed, email panel, brief search with no results, reply preview, change log, presentation, contradictions, phone width; keyboard-only paste-and-analyse with skip link and focus placed on the results; full Tab walk with no trap, no repeated stop, visible focus on every stop and no positive tabindex; brief editing, Alt+↓ reordering and the email panel by keyboard (focus returns to its button, `aria-expanded` kept in step); presentation keeps focus inside and restores it; no horizontal scrolling at 320 px (workspace and presentation); reduced motion; error and toast announcements |
 | `tests/e2e/test_recovery.py` | Server unreachable, 502 error page, 429, unreadable JSON, a request that never answers (Playwright clock: times out after 30 s), going offline and back (banner, editing continues, reply text kept), export and email failures leave the brief untouched, start-up failure with “Try again”, unexpected script errors show a notice and keep the work, `nomodule`/`noscript` fallbacks |
 | `tests/e2e/jsdom_compat.cjs` (via `tests/test_jsdom_journeys.py`) | The app in a browser without IntersectionObserver, the async clipboard, AbortController, `inert` and fullscreen: starts, analyses, copies with the fallback, presents with `aria-hidden` instead of `inert`, restores on close, no script errors |
+| `tests/test_diagnostics.py` | Liveness stays minimal; full health runs engine/export/file/settings checks and returns 503 naming a failed check; no secret, path or environment value in any output; every invalid setting is named (non-numeric limits, `*` CORS, origins with paths or plain http, odd `TRUST_PROXY`, short key); a bad number no longer stops the server; the doctor passes on this checkout and on a live server, explains a bad setting with a fix, catches a proxy that strips security headers and CSRF protection, and reports an unreachable server; deployment files agree on the health path |
 | `tests/e2e/test_workflow.py` | Real-browser journey: paste → analyse → verify → review → edit brief → questions → copy/export → client reply → change log; keyboard tab navigation; accessible names; mobile stacking |
 | `tests/e2e/jsdom_smoke.cjs` | The main journey against the real front-end code in jsdom (no browser needed): validation, over-limit input, double submit, tracing, tensions, brief edit/undo, export, reply, change log, XSS. Shares `jsdom_harness.cjs` with the draft journey |
 
@@ -56,6 +57,15 @@ cd /tmp && npm i jsdom axe-core && cd - && NODE_PATH=/tmp/node_modules python -m
 - `tests/e2e/jsdom_smoke.cjs` (same journey, real front-end modules, live Flask API): **all checks passed**
   (`cd /tmp && npm i jsdom`, start `python app.py`, then `NODE_PATH=/tmp/node_modules node tests/e2e/jsdom_smoke.cjs`).
 - Next.js host: `next typegen`, `tsc --noEmit` and `next build` pass; the preview health check passes.
+
+## Results recorded for deployment diagnostics (Feature 12)
+
+- `python -m pytest` with jsdom, axe-core, Playwright 1.63 + Chromium and `pdftotext`: **414 passed, 0 failed**.
+- `python -m briefready.doctor` on this checkout: 8 passed, 1 warning (port 5000 was already in use in the test machine),
+  0 failed. `python -m briefready.doctor --url http://127.0.0.1:5077` against `python app.py`: 11 passed, 0 failed.
+- Fixed: a non-numeric `RATE_LIMIT_*` or `AI_TIMEOUT_SECONDS` value crashed the server at import with a bare
+  `ValueError`; the page footer said pasted text is “never sent to a BriefReady server”, which was not true (it is sent to
+  the server the page came from, analysed in memory and not stored), and now says what actually happens.
 
 ## Results recorded for error recovery and browser compatibility (Feature 11)
 

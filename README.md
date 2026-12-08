@@ -124,6 +124,12 @@ briefready/
   ai.py                    Optional Claude integration (proposal only)
   service.py               Orchestration + analysis modes
   api.py                   Framework-neutral API (validation, CSRF, CORS, rate limits)
+  interpret.py             Date, currency and count interpretation (ambiguity is asked about, never guessed)
+  files.py                 Upload reading (.txt/.md/.eml/.docx) with content sniffing and limits
+  email_draft.py           Clarification e-mail builder
+  document.py, pdf_export.py, docx_export.py   PDF and Word export (standard library only)
+  evaluation.py            Corpus checker used by tests and scripts/evaluate.py
+  diagnostics.py, doctor.py  Health checks and `python -m briefready.doctor`
   bridge.py                stdin/stdout bridge used by the Node preview host
   samples.py               Sample requests and example client replies
 public/                    index.html, css/styles.css, js/*.js (draft.js = optional local recovery)
@@ -173,13 +179,18 @@ Details and honest coverage notes: [TESTING.md](TESTING.md).
 
 ## Deployment
 
-Any Python host works; nothing else is needed (no database).
+Any Python host works; nothing else is needed (no database). Full guide, settings and troubleshooting:
+**[DEPLOYMENT.md](DEPLOYMENT.md)**.
 
+- **Check before and after deploying**: `python -m briefready.doctor` checks this checkout (Python, packages, files,
+  settings, engine and export self-tests); `python -m briefready.doctor --url https://your.host` checks a running server
+  (health, security headers, CSRF protection, HTTPS). Every problem comes with a fix; secrets are never printed.
+- **Health checks**: `GET /api/health` is a cheap liveness check for load balancers. `GET /api/health?check=full` runs the
+  engine and export self-tests and checks files and settings: `200` when all pass, `503` naming the failing check.
 - **Render / Railway / Heroku-style**: `Procfile` and `render.yaml` are included (`gunicorn app:app`). Set `TRUST_PROXY=1`.
   Add `ANTHROPIC_API_KEY` only if you want hybrid mode.
-- **Docker**: `docker build -t briefready . && docker run -p 5000:5000 briefready`.
-- **Health check**: `GET /api/health`.
-- Serve over HTTPS. Keep `workers ≥ 2` if you like; the AI rate limiter is per process (see limitations).
+- **Docker is optional**: `docker build -t briefready . && docker run -p 127.0.0.1:5000:5000 briefready`.
+- Serve over HTTPS: client text travels from the browser to your server. The rate limiter is per process (see limitations).
 
 ## Privacy and security approach
 

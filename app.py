@@ -61,8 +61,10 @@ def unexpected(err):
 
 @app.route("/api/<path:subpath>", methods=["GET", "POST", "OPTIONS"])
 def api(subpath):
+    query = request.query_string.decode("latin-1")
     status, payload, headers = handle(
-        request.method, "/api/" + subpath, dict(request.headers), request.get_data(), request.remote_addr or "unknown")
+        request.method, "/api/" + subpath + ("?" + query if query else ""), dict(request.headers), request.get_data(),
+        request.remote_addr or "unknown")
     if status == 204:
         response = Response(status=204)
     else:

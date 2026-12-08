@@ -81,7 +81,7 @@ export async function handle(request) {
   try {
     const result = await callPython({
       method: request.method,
-      path: url.pathname,
+      path: url.pathname + url.search,
       headers,
       body,
       remote_addr: ip,

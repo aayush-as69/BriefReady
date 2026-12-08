@@ -14,6 +14,7 @@ import urllib.error
 import urllib.request
 
 from . import taxonomy
+from .diagnostics import env_float
 from .preprocess import map_masked_range, mask_sensitive
 
 API_URL = "https://api.anthropic.com/v1/messages"
@@ -88,7 +89,7 @@ def _http_transport(payload):
         API_URL, data=json.dumps(payload).encode("utf-8"), method="POST",
         headers={"content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01"})
     try:
-        with urllib.request.urlopen(req, timeout=float(os.environ.get("AI_TIMEOUT_SECONDS", "25"))) as resp:
+        with urllib.request.urlopen(req, timeout=env_float("AI_TIMEOUT_SECONDS", 25.0)) as resp:
             return json.loads(resp.read().decode("utf-8"))
     except (urllib.error.URLError, TimeoutError, ValueError, OSError) as exc:
         raise AIError("AI request failed (%s)." % type(exc).__name__) from exc

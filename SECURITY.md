@@ -21,6 +21,7 @@ issues for vulnerabilities.
 | Forged round-trips | `/api/answer` receives the analysis from the browser, so items are re-sanitised and **re-verified against the supplied documents** before use. |
 | Export payloads | Whitelisted section keys, clamped lengths, labels forced to a known set. |
 | Headers | `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, CSP, `Cache-Control: no-store` on API responses. |
+| Diagnostics | `/api/health` returns only status and version. `/api/health?check=full` (rate-limited) runs self-tests on a fixed built-in request and reports pass/fail per check; it never includes secrets (only whether a key is set), file paths, environment values or client content. `python -m briefready.doctor` follows the same rule and only contacts the URL it is given. |
 | Errors | Every error, including Flask's own 404/405/413 and unexpected exceptions, is a short JSON message. No stack traces or request content are returned. Static files are served with `send_from_directory`, which rejects path traversal (tested). |
 
 ## Residual risks / non-goals

@@ -19,7 +19,7 @@ from . import MAX_BODY_BYTES, MAX_CHARS, __version__
 from . import ai as ai_mod
 import base64
 
-from . import answerback, brief as brief_mod, docx_export, email_draft, files, pdf_export, service, taxonomy
+from . import answerback, brief as brief_mod, diagnostics, docx_export, email_draft, files, pdf_export, service, taxonomy
 from .samples import SAMPLES
 
 SECURITY_HEADERS = {
@@ -51,8 +51,9 @@ class RateLimiter:
             return True
 
 
-AI_LIMITER = RateLimiter(int(os.environ.get("RATE_LIMIT_AI_PER_MINUTE", "6")))
-API_LIMITER = RateLimiter(int(os.environ.get("RATE_LIMIT_API_PER_MINUTE", "120")))
+# An invalid value falls back to the default instead of stopping the server; the doctor and the full health check report it.
+AI_LIMITER = RateLimiter(diagnostics.env_int("RATE_LIMIT_AI_PER_MINUTE", 6))
+API_LIMITER = RateLimiter(diagnostics.env_int("RATE_LIMIT_API_PER_MINUTE", 120))
 
 
 class ApiError(Exception):
@@ -304,13 +305,19 @@ def handle(method, path, headers=None, body=b"", remote_addr="unknown"):
     headers = {k.lower(): v for k, v in (headers or {}).items()}
     extra = cors_headers(headers)
     extra["Cache-Control"] = "no-store"
+    path, _, query = path.partition("?")
     path = path.rstrip("/") or "/"
     try:
         if method == "OPTIONS":
             return 204, {}, extra
         if method == "GET":
             if path == "/api/health":
-                return 200, {"status": "ok", "version": __version__}, extra
+                if "check=full" not in query.split("&"):
+                    return 200, {"status": "ok", "version": __version__}, extra  # liveness: cheap, for load balancers
+                if not API_LIMITER.allow(remote_addr):
+                    raise ApiError(429, "Too many requests. Please wait a minute and try again.")
+                report = diagnostics.full_health()  # readiness: runs the engine and export self-tests
+                return (200 if report["status"] == "ok" else 503), report, extra
             if path == "/api/config":
                 return 200, {"ai_available": ai_mod.is_available(), "max_chars": MAX_CHARS, "version": __version__}, extra
             if path == "/api/samples":
