@@ -70,6 +70,10 @@ summary” would quietly fill the gaps with guesses. BriefReady does the opposit
   can be recovered. The app shows when a draft exists, lets the user restore, discard or clear it, refuses stale/cross-tab
   overwrites, and handles corrupt, blocked or full storage without losing the in-memory session.
 - **Optional hybrid mode** (Claude): see *AI and external-service disclosures*.
+- **Accessible by keyboard and screen reader**: skip link, focus moved to results, visible focus everywhere, labelled
+  controls, live announcements, a focus-trapped presentation dialog, reduced-motion support and reflow down to 320 px.
+  Checked with axe-core in 12 app states and keyboard-only browser tests (see TESTING.md); this is automated checking,
+  not a formal accessibility audit.
 - **Privacy**: no account, no database, no server-side storage, no request-body logging. Local storage is used only after
   explicit consent and is never sent to a server; it is not encrypted.
 
@@ -93,7 +97,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for details.
 
 - Backend: Python 3.11, Flask (HTTP only). The whole analysis engine is standard-library Python.
 - Frontend: HTML5, modern CSS, vanilla JavaScript (ES modules). No frameworks, no build step, no external requests.
-- Tests: pytest (unit, golden corpus, API/security, accessibility), Playwright (end-to-end).
+- Tests: pytest (unit, both corpora, API/security), Playwright (end-to-end, keyboard and reflow), axe-core accessibility scans (test-only).
 - Optional: Anthropic Messages API through the Python backend.
 - No TypeScript is used by the product. (The repository also contains the Next.js starter that hosts the live preview; see
   ARCHITECTURE.md → *Preview host*. Its `.ts/.tsx` files are untouched platform scaffolding, and BriefReady adds none.)

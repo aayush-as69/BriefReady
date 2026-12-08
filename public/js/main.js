@@ -343,7 +343,7 @@ function renderStatus() {
   vc.replaceChildren(icon("check-circle"), `${c.verified}/${c.quoted} quotes verified`);
   $("#count-chips").replaceChildren(badge("confirmed", `${c.confirmed} Confirmed`), badge("unclear", `${c.unclear} Unclear`), badge("missing", `${c.missing} Missing`));
   const go = (f, target) => () => { if (f) { state.filter = f; renderAll(); } $(target).scrollIntoView({ behavior: "smooth", block: "start" }); };
-  const stat = (cls, ic, n, label, sub, onclick) => h("button", { type: "button", class: "stat " + cls, "aria-label": `${label}: ${n}. Show details`, onclick }, h("span", { class: "stat-ic" }, icon(ic)), h("div", null, h("span", { class: "stat-label" }, label), h("strong", null, String(n)), h("small", null, sub)));
+  const stat = (cls, ic, n, label, sub, onclick) => h("button", { type: "button", class: "stat " + cls, onclick }, h("span", { class: "stat-ic" }, icon(ic)), h("div", null, h("span", { class: "stat-label" }, label), " ", h("strong", null, String(n)), " ", h("small", null, sub), h("span", { class: "sr-only" }, ". Show details")));
   $("#stats-strip").replaceChildren(
     stat("s-green", "check-circle", c.confirmed, "Confirmed", "Directly stated", go("confirmed", "#sec-register")),
     stat("s-amber", "alert", c.unclear, "Unclear", "Mentioned, undefined", go("unclear", "#sec-register")),

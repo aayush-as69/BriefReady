@@ -7,6 +7,8 @@ python -m pytest tests/e2e          # Playwright journey (skipped automatically 
 node --test tests/js/draft.test.mjs # local draft module unit tests (also run by pytest when Node is present)
 # draft recovery end-to-end in jsdom (also run by pytest when Node can require jsdom):
 cd /tmp && npm i jsdom && cd - && NODE_PATH=/tmp/node_modules python -m pytest tests/test_draft_recovery.py
+# accessibility scans use a local copy of axe-core (test-only; never loaded by the app or from the network):
+cd /tmp && npm i jsdom axe-core && cd - && NODE_PATH=/tmp/node_modules python -m pytest tests/e2e/test_accessibility.py
 ```
 
 ## Suites
@@ -27,6 +29,7 @@ cd /tmp && npm i jsdom && cd - && NODE_PATH=/tmp/node_modules python -m pytest t
 | `tests/test_export_formats.py` | PDF structure (xref offsets, EOF), every section/quote/TBC/checklist/question present (via `pdftotext` when installed), line wrapping inside the margin, PDF string escaping, refusal of characters the base fonts cannot draw, Word parts are well-formed XML with escaped text and no control characters, Word round trip through BriefReady’s own .docx reader (₹ kept), byte-for-byte determinism, export API base64, section and CSRF checks |
 | `tests/test_eval_corpus.py` + `tests/eval_corpus.json` | **Expanded evaluation corpus**: 36 more requests (INR lakhs, EUR “1.500”, GBP, no currency, ambiguous/partial dates, quarters, holidays, hyphenated and vague counts, bullet lists, e-mail signatures, chat-style text, exclusions, existing systems, integrations, contradictions, non-native English, very short and fully vague requests) and 6 client replies, checked by `briefready/evaluation.py`; the golden corpus runs through the same checker; a meta-test proves wrong expectations fail. `python scripts/evaluate.py --write` regenerates `EVALUATION.md` |
 | `tests/test_golden_corpus.py` | **30-request golden corpus** (`tests/golden_corpus.json`) with per-request expectations plus invariants checked on every request |
+| `tests/e2e/test_accessibility.py` | **axe-core** scan (WCAG A/AA + best practice) of 12 states: landing, empty app, empty-submit error, draft consent, analysed, email panel, brief search with no results, reply preview, change log, presentation, contradictions, phone width; keyboard-only paste-and-analyse with skip link and focus placed on the results; full Tab walk with no trap, no repeated stop, visible focus on every stop and no positive tabindex; brief editing, Alt+↓ reordering and the email panel by keyboard (focus returns to its button, `aria-expanded` kept in step); presentation keeps focus inside and restores it; no horizontal scrolling at 320 px (workspace and presentation); reduced motion; error and toast announcements |
 | `tests/e2e/test_workflow.py` | Real-browser journey: paste → analyse → verify → review → edit brief → questions → copy/export → client reply → change log; keyboard tab navigation; accessible names; mobile stacking |
 | `tests/e2e/jsdom_smoke.cjs` | The main journey against the real front-end code in jsdom (no browser needed): validation, over-limit input, double submit, tracing, tensions, brief edit/undo, export, reply, change log, XSS. Shares `jsdom_harness.cjs` with the draft journey |
 
@@ -51,6 +54,16 @@ cd /tmp && npm i jsdom && cd - && NODE_PATH=/tmp/node_modules python -m pytest t
 - `tests/e2e/jsdom_smoke.cjs` (same journey, real front-end modules, live Flask API): **all checks passed**
   (`cd /tmp && npm i jsdom`, start `python app.py`, then `NODE_PATH=/tmp/node_modules node tests/e2e/jsdom_smoke.cjs`).
 - Next.js host: `next typegen`, `tsc --noEmit` and `next build` pass; the preview health check passes.
+
+## Results recorded for accessibility and keyboard tests (Feature 10)
+
+- `python -m pytest` with jsdom, axe-core 4.14, Playwright 1.63 + Chromium and `pdftotext`: **383 passed, 0 failed**.
+  Without axe-core the scan test is skipped with that reason; the keyboard, reflow and motion tests still run.
+- Fixed because the new tests failed first: text in the accent blue was 4.48:1 on its tint (now 4.94:1, AA needs 4.5:1);
+  landing-page highlights were 4.45:1; the stat buttons’ accessible names left out their visible text; the brief progress
+  bar had no name; the email button pointed `aria-controls` at a panel that did not exist yet; question group headings
+  skipped a level and sat in list items with `role="presentation"`; at 320 px wide the stats, brief toolbar, brief grid and
+  question rows overflowed sideways, and the sticky header covered about a third of the screen.
 
 ## Results recorded for the expanded evaluation corpus (Feature 9)
 

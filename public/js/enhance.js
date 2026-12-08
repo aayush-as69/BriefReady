@@ -161,7 +161,7 @@ function syncBrief() {
     h("div", { class: "brief-find" },
       h("div", { class: "chips filters", role: "group", "aria-label": "Filter brief by status" }, [["all", "All"], ["confirmed", "Confirmed"], ["unclear", "Unclear"], ["missing", "Missing"], ["user", "Added by you"], ["edited", "Edited"], ["must", "Must have"]].map(([k, t]) => h("button", { type: "button", class: "chip", "aria-pressed": String(bFilter === k), onclick: () => { bFilter = k; rerender(); } }, t))),
       briefSearch),
-    h("div", { class: "bp-bar", role: "progressbar", "aria-valuenow": String(pct), "aria-valuemin": "0", "aria-valuemax": "100" }, h("span")),
+    h("div", { class: "bp-bar", role: "progressbar", "aria-label": "Sections with client-backed content", "aria-valuenow": String(pct), "aria-valuemin": "0", "aria-valuemax": "100" }, h("span")),
     h("p", { class: "empty", id: "brief-filter-empty", role: "status", hidden: true }));
   $("span", $(".bp-bar", card)).style.width = pct + "%";
   if (searching) { briefSearch.focus(); briefSearch.setSelectionRange(caret, caret); }
@@ -218,7 +218,7 @@ function syncQuestions() {
     const tools = h("span", { class: "q-tools" },
       h("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: () => { const all = state.questions.filter((q) => !q.answered); const every = all.every((q) => picked.has(q.id)); all.forEach((q) => (every ? picked.delete(q.id) : picked.add(q.id))); syncQuestionChecks(); } }, "Select all"),
       h("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: () => { const qs = chosen(); qs.length ? copyText(qs.map((q, i) => `${i + 1}. ${q.text.trim()}`).join("\n"), `${qs.length} question${qs.length > 1 ? "s" : ""} copied`) : toast("No open questions to copy", "error"); } }, "Copy selected"),
-      h("button", { type: "button", class: "btn btn-primary btn-sm", id: "btn-email", "aria-controls": "email-panel", onclick: () => openEmail() }, "Write clarification email"));
+      h("button", { type: "button", class: "btn btn-primary btn-sm", id: "btn-email", "aria-expanded": String(email.open), onclick: () => openEmail() }, "Write clarification email"));
     tools.append(h("button", { type: "button", class: "btn btn-secondary btn-sm", id: "btn-download-q", onclick: () => {
       const qs = chosen(); if (!qs.length) return toast("No open questions to download", "error");
       const a = h("a", { href: URL.createObjectURL(new Blob([`Questions about your project\n\n${qText(qs)}\n`], { type: "text/plain" })), download: "client-questions.txt" }); document.body.append(a); a.click(); a.remove(); toast("Questions downloaded");
@@ -273,6 +273,7 @@ function paintEmailHint(panel) {
 }
 
 function renderEmail(focus) {
+  $("#btn-email")?.setAttribute("aria-expanded", String(email.open));
   let panel = emailPanel;
   if (!email.open) { if (panel) panel.hidden = true; return; }
   const anchor = $("#questions-body .toolbar");
@@ -313,7 +314,7 @@ function groupQuestions() {
   lis.forEach((li) => { const q = state.questions.find((x) => x.id === li.dataset.qid), t = topicOf(q); groups.set(t, [...(groups.get(t) || []), [li, q]]); });
   const rank = (l) => Math.min(...l.map(([, q]) => RANK[q.priority] ?? 1));
   [...groups].sort((a, b) => (a[0] === "Added by you") - (b[0] === "Added by you") || rank(a[1]) - rank(b[1])).forEach(([t, l]) => {
-    ol.append(h("li", { class: "q-group", role: "presentation" }, h("h4", null, t), h("span", { class: "meta" }, `${l.length} question${l.length > 1 ? "s" : ""}`)));
+    ol.append(h("li", { class: "q-group" }, h("h3", null, t), h("span", { class: "meta" }, `${l.length} question${l.length > 1 ? "s" : ""}`)));
     l.sort((a, b) => (RANK[a[1].priority] ?? 1) - (RANK[b[1].priority] ?? 1)).forEach(([li]) => ol.append(li));
   });
 }

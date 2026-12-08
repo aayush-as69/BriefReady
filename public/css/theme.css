@@ -1,6 +1,6 @@
 /* BriefReady theme — loaded after styles.css. Visual layer only. */
 :root {
-  --bg: #f4f6fa; --line: #e3e8f0; --blue: #1f5eff; --blue-dark: #1748cc; --blue-soft: #eaf0ff;
+  --bg: #f4f6fa; --line: #e3e8f0; --blue: #1c58f2; --blue-dark: #1748cc; --blue-soft: #eaf0ff;
   --radius: 16px; --shadow: 0 1px 2px rgba(15, 30, 60, .04), 0 8px 24px rgba(15, 30, 60, .05);
 }
 body { background: var(--bg); }
@@ -222,7 +222,7 @@ h1, h2, h3, .brand-name { letter-spacing: -.025em; }
 .b-item.from-reply::after { content: "New from reply"; position: absolute; right: 10px; top: -9px; background: #16a34a; color: #fff; font-size: 10.5px; font-weight: 700; border-radius: 999px; padding: 1px 8px; }
 
 .q-group { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 10px; margin-top: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
-.q-group h4 { font-size: 15px; color: var(--navy); }
+.q-group h3 { font-size: 15px; color: var(--navy); }
 .q-top .item-head .badge { display: none; }
 .prio-select { appearance: none; border: 1px solid; border-radius: 999px; padding: 3px 12px; font-size: 12px; font-weight: 700; cursor: pointer; background: #fff; }
 .prio-high { color: var(--red); border-color: var(--red-line, #f3b4b4); background: var(--red-bg); }
@@ -249,7 +249,7 @@ h1, h2, h3, .brand-name { letter-spacing: -.025em; }
 #questions-body .items { gap: 18px; }
 .q-group { margin-top: 32px; padding-bottom: 10px; }
 .q-group:first-child { margin-top: 0; }
-.q-group h4 { font-size: 16px; }
+.q-group h3 { font-size: 16px; }
 .q-item { border-left: 4px solid var(--line); padding-left: 4px; }
 .q-item[data-prio="high"] { border-left-color: #e26a6a; }
 .q-item[data-prio="medium"] { border-left-color: #f0b84b; }
@@ -385,3 +385,18 @@ body.presenting { overflow: hidden; }
 }
 @media (prefers-reduced-motion: reduce) { .p-bar span { transition: none; } }
 @media print { .presentation { display: none !important; } }
+
+/* Reflow down to 320 CSS pixels (WCAG 1.4.10): grid tracks may shrink below their content's preferred width */
+[data-bsec-root] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 860px) { [data-bsec-root], #questions-body .items { grid-template-columns: minmax(0, 1fr); } .stats-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 420px) {
+  .stats-strip { grid-template-columns: minmax(0, 1fr); }
+  .stat { border-right: 0; border-bottom: 1px solid var(--line); padding: 12px 14px; }
+  .panel.sec, .sec { padding-left: 14px; padding-right: 14px; }
+  .b-head { flex-wrap: wrap; }
+  .brief-legend { flex-wrap: wrap; }
+  .toolbar .spacer { display: none; }
+  .q-actions { flex-wrap: wrap; } .q-top > * { min-width: 0; } .q-item { min-width: 0; }
+  .topbar, .stepper { position: static; } /* a sticky header would cover a third of a small screen */
+}
+@media print { [data-bsec-root] { grid-template-columns: 1fr 1fr; } }
