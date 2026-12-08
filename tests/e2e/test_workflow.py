@@ -377,3 +377,26 @@ def test_brief_entries_can_be_prioritised_moved_searched_and_restored(page):
     page.keyboard.press("Alt+ArrowUp")
     expect(page.locator("[data-bsec='unresolved'] .b-item").first).to_have_attribute("data-bid", second)
     expect(page.locator("[data-bid='%s'] textarea" % second)).to_be_focused()
+
+
+def test_pdf_and_word_downloads_and_print_fallback(page):
+    analyse_sample(page)
+    with page.expect_download() as dl:
+        page.click("#btn-download-pdf")
+    assert dl.value.suggested_filename == "briefready-brief.pdf"
+    assert open(dl.value.path(), "rb").read(5) == b"%PDF-"
+    with page.expect_download() as dl:
+        page.click("#btn-download-docx")
+    assert dl.value.suggested_filename == "briefready-brief.docx"
+    assert open(dl.value.path(), "rb").read(2) == b"PK"
+    # a brief the PDF writer cannot draw falls back to a clean, document-only print of every character
+    page.click("#new-analysis")
+    page.fill("#request-text", "I need a logo for my café. Budget is ₹50,000.")
+    page.click("#btn-analyze")
+    expect(page.locator("#workspace")).to_be_visible()
+    page.evaluate("() => { window.print = () => { window.__printed = document.getElementById('print-doc').textContent; }; }")
+    page.click("#btn-download-pdf")
+    page.wait_for_function("() => !!window.__printed")
+    printed = page.evaluate("window.__printed")
+    assert "₹50,000" in printed and "PROJECT BRIEF" in printed
+    expect(page.locator(".toast")).to_contain_text("Save as PDF")

@@ -2,6 +2,7 @@
 import { state, undo, redo } from "./state.js";
 import { h, copyText, toast } from "./dom.js";
 import { api } from "./api.js";
+import { printBrief } from "./brief.js";
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -93,7 +94,7 @@ function setupNav() {
   $(".topbar").after(h("nav", { class: "stepper", id: "stepper", "aria-label": "Workflow progress" }));
   const actions = $(".topbar-actions");
   actions.prepend(h("span", { class: "project-chip", id: "project-chip", hidden: true }),
-    h("button", { type: "button", class: "btn btn-secondary", id: "btn-print", hidden: true, onclick: () => window.print() }, "Save as PDF"));
+    h("button", { type: "button", class: "btn btn-secondary", id: "btn-print", hidden: true, title: "Print the brief, or save it as a PDF, using your browser", onclick: () => printBrief() }, "Print / Save as PDF"));
 }
 function mark(id) { current = id; paintStepper(); $$(".side-nav button").forEach((b) => b.setAttribute("aria-current", String(b.dataset.target === id))); }
 

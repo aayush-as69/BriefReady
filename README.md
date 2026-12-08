@@ -53,8 +53,13 @@ summary” would quietly fill the gaps with guesses. BriefReady does the opposit
   technical details, how you’ll work together, things to double-check) and a closing. Answered and duplicate questions are
   left out and each question keeps its wording. The subject and text are editable, then copied or opened as a draft in your
   own mail app. Deterministic, no API key, and BriefReady never sends anything.
-- **Copy & export**: copy whole brief, copy any section, copy one/all questions, download Markdown or plain text (checklist
+- **Copy & export**: copy whole brief, copy any section, copy one/all questions, download Markdown, plain text, PDF or Word (.docx) (checklist
   state, “To be confirmed” fields and classification labels preserved).
+- **PDF and Word exports** are written on your own server with Python’s standard library: no conversion service, no new
+  dependency, nothing stored. Both hold every section, classification, priority, source quotation with offsets, the
+  checklist and the questions. The built-in PDF writer uses the standard PDF fonts, which only cover Western European text;
+  for a brief with other characters (for example ₹ or another script) it says so and opens your browser’s print dialog on a
+  clean document view instead (“Save as PDF”), so no character is ever replaced. Word export keeps every character.
 - **Optional local draft recovery**: off by default. When the user explicitly enables it, the request, analysis, brief edits,
   checklist, questions and answer-back progress are saved in the browser’s local storage so a refresh or accidental tab close
   can be recovered. The app shows when a draft exists, lets the user restore, discard or clear it, refuses stale/cross-tab

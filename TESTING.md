@@ -24,6 +24,7 @@ cd /tmp && npm i jsdom && cd - && NODE_PATH=/tmp/node_modules python -m pytest t
 | `tests/test_jsdom_journeys.py` | Runs `tests/e2e/jsdom_smoke.cjs` and `jsdom_draft.cjs` against a live server when Node + jsdom are installed |
 | `tests/test_email.py` | Clarification email: subject, intro, grouping and numbering, every question’s wording kept, answered/empty/duplicate questions left out, no-questions follow-up, names cannot add lines, determinism, `/api/email` validation and CSRF |
 | `tests/test_brief_editing.py` | Priorities exported in Markdown and text, unknown priorities dropped, a moved and edited entry keeps its source quote and offsets, export API accepts priorities |
+| `tests/test_export_formats.py` | PDF structure (xref offsets, EOF), every section/quote/TBC/checklist/question present (via `pdftotext` when installed), line wrapping inside the margin, PDF string escaping, refusal of characters the base fonts cannot draw, Word parts are well-formed XML with escaped text and no control characters, Word round trip through BriefReady’s own .docx reader (₹ kept), byte-for-byte determinism, export API base64, section and CSRF checks |
 | `tests/test_golden_corpus.py` | **30-request golden corpus** (`tests/golden_corpus.json`) with per-request expectations plus invariants checked on every request |
 | `tests/e2e/test_workflow.py` | Real-browser journey: paste → analyse → verify → review → edit brief → questions → copy/export → client reply → change log; keyboard tab navigation; accessible names; mobile stacking |
 | `tests/e2e/jsdom_smoke.cjs` | The main journey against the real front-end code in jsdom (no browser needed): validation, over-limit input, double submit, tracing, tensions, brief edit/undo, export, reply, change log, XSS. Shares `jsdom_harness.cjs` with the draft journey |
@@ -49,6 +50,15 @@ cd /tmp && npm i jsdom && cd - && NODE_PATH=/tmp/node_modules python -m pytest t
 - `tests/e2e/jsdom_smoke.cjs` (same journey, real front-end modules, live Flask API): **all checks passed**
   (`cd /tmp && npm i jsdom`, start `python app.py`, then `NODE_PATH=/tmp/node_modules node tests/e2e/jsdom_smoke.cjs`).
 - Next.js host: `next typegen`, `tsc --noEmit` and `next build` pass; the preview health check passes.
+
+## Results recorded for PDF and Word exports (Feature 7)
+
+- `python -m pytest` with jsdom, Playwright 1.63 + Chromium and poppler’s `pdftotext`: **329 passed, 0 failed**.
+- `test_pdf_and_word_downloads_and_print_fallback` downloads both files in Chromium, then checks that a brief with ₹ opens
+  the clean print view with the rupee sign intact. One existing assertion in `test_api_ai.py` that used `pdf` as an
+  example of an unsupported format now uses `html`.
+- Checked by eye: the PDF in a viewer and the .docx converted by LibreOffice both show headings, coloured labels, source
+  lines and page numbers.
 
 ## Results recorded for brief organisation (Feature 6)
 

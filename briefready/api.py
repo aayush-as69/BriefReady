@@ -17,7 +17,9 @@ from urllib.parse import urlparse
 
 from . import MAX_BODY_BYTES, MAX_CHARS, __version__
 from . import ai as ai_mod
-from . import answerback, brief as brief_mod, email_draft, files, service, taxonomy
+import base64
+
+from . import answerback, brief as brief_mod, docx_export, email_draft, files, pdf_export, service, taxonomy
 from .samples import SAMPLES
 
 SECURITY_HEADERS = {
@@ -54,9 +56,9 @@ API_LIMITER = RateLimiter(int(os.environ.get("RATE_LIMIT_API_PER_MINUTE", "120")
 
 
 class ApiError(Exception):
-    def __init__(self, status, message):
+    def __init__(self, status, message, **extra):
         super().__init__(message)
-        self.status, self.message = status, message
+        self.status, self.message, self.extra = status, message, extra
 
 
 def allowed_origins():
@@ -269,14 +271,28 @@ def _answer(data):
 
 def _export(data):
     fmt = data.get("format")
-    if fmt not in ("md", "txt"):
-        raise ApiError(400, "'format' must be 'md' or 'txt'.")
+    if fmt not in ("md", "txt", "pdf", "docx"):
+        raise ApiError(400, "'format' must be 'md', 'txt', 'pdf' or 'docx'.")
     section = data.get("section")
     if section is not None and section not in brief_mod.SECTION_TITLES:
         raise ApiError(400, "Unknown section.")
     sections = brief_mod.sanitize_brief(data.get("brief"))
     meta_in = data.get("meta") if isinstance(data.get("meta"), dict) else {}
     meta = {"mode_label": str(meta_in.get("mode_label", ""))[:120], "verified_quotes": str(meta_in.get("verified_quotes", ""))[:30]}
+    if fmt in ("pdf", "docx"):
+        if section is not None:
+            raise ApiError(400, "PDF and Word exports always contain the whole brief.")
+        args = (sections, brief_mod.sanitize_checklist(data.get("checklist")), brief_mod.sanitize_questions(data.get("questions")), meta)
+        if fmt == "docx":
+            raw, mime = docx_export.render_docx(*args), "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        else:
+            try:
+                raw, mime = pdf_export.render_pdf(*args), "application/pdf"
+            except pdf_export.UnsupportedText as exc:
+                raise ApiError(422, "The built-in PDF writer can only draw Western European characters, and this brief "
+                                    "contains %s. Use Word (.docx), or your browser's Save as PDF, which keeps every character."
+                               % " ".join(exc.chars), code="pdf_unsupported_text", characters=exc.chars)
+        return {"filename": "briefready-brief.%s" % fmt, "content_base64": base64.b64encode(raw).decode("ascii"), "mime": mime}
     filename, content = brief_mod.render_export(
         sections, brief_mod.sanitize_checklist(data.get("checklist")), brief_mod.sanitize_questions(data.get("questions")),
         meta, fmt, section)
@@ -322,6 +338,6 @@ def handle(method, path, headers=None, body=b"", remote_addr="unknown"):
             return 200, _export(data), extra
         raise ApiError(405, "Method not allowed.")
     except ApiError as err:
-        return err.status, {"error": err.message}, extra
+        return err.status, dict(err.extra, error=err.message), extra
     except Exception:  # never leak internals or request content
         return 500, {"error": "Unexpected server error. Your text was not stored."}, extra

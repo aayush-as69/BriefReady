@@ -334,3 +334,11 @@ h1, h2, h3, .brand-name { letter-spacing: -.025em; }
 .b-item.imp-must .imp-tag { background: #fee2e2; color: #991b1b; }
 .b-restore { font-size: 12.5px; }
 @media (max-width: 640px) { .brief-search { max-width: none; width: 100%; } }
+
+/* Clean document printing (browser "Save as PDF" fallback for briefs the PDF writer cannot draw) */
+.print-doc { display: none; }
+@media print {
+  @page { margin: 18mm; }
+  body.printing-doc > :not(#print-doc) { display: none !important; }
+  body.printing-doc #print-doc { display: block; white-space: pre-wrap; font: 11pt/1.5 Georgia, "Times New Roman", serif; color: #000; }
+}

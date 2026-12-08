@@ -100,7 +100,8 @@ export async function copyText(text, okMessage) {
 }
 
 export function download(filename, content, mime) {
-  const url = URL.createObjectURL(new Blob([content], { type: (mime || "text/plain") + ";charset=utf-8" }));
+  const blob = content instanceof Uint8Array ? new Blob([content], { type: mime }) : new Blob([content], { type: (mime || "text/plain") + ";charset=utf-8" });
+  const url = URL.createObjectURL(blob);
   const a = h("a", { href: url, download: filename });
   document.body.append(a);
   a.click();

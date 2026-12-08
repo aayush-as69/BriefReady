@@ -30,14 +30,34 @@ function exportPayload(format, section) {
   };
 }
 
+const fromBase64 = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+
 async function runExport(format, section, action) {
   try {
     const res = await api("/api/export", exportPayload(format, section));
     if (action === "copy") await copyText(res.content, section ? "Section copied" : "Brief copied to clipboard");
     else {
-      download(res.filename, res.content, res.mime);
+      download(res.filename, res.content_base64 ? fromBase64(res.content_base64) : res.content, res.mime);
       toast("Downloaded " + res.filename);
     }
+  } catch (err) {
+    if (err.code === "pdf_unsupported_text") return printBrief(err.message);
+    toast(err.message, "error");
+  }
+}
+
+// The browser's own "Save as PDF", given a clean, document-only page: the plain-text export, so every
+// character of the client's wording survives. Nothing leaves the browser except the export call itself.
+export async function printBrief(reason) {
+  try {
+    const res = await api("/api/export", exportPayload("txt"));
+    document.getElementById("print-doc")?.remove();
+    document.body.append(h("div", { id: "print-doc", class: "print-doc" }, res.content));
+    document.body.classList.add("printing-doc");
+    const done = () => { document.body.classList.remove("printing-doc"); document.getElementById("print-doc")?.remove(); };
+    window.addEventListener("afterprint", done, { once: true });
+    if (reason) toast(reason + " Opening your browser's print dialog: choose “Save as PDF”.");
+    window.print();
   } catch (err) {
     toast(err.message, "error");
   }
@@ -153,7 +173,9 @@ export function renderBrief() {
     h("span", { class: "spacer" }),
     h("button", { type: "button", class: "btn btn-primary btn-sm", id: "btn-copy-brief", onclick: () => runExport("md", null, "copy") }, icon("copy"), "Copy brief"),
     h("button", { type: "button", class: "btn btn-secondary btn-sm", id: "btn-download-md", onclick: () => runExport("md", null, "download") }, icon("download"), "Markdown (.md)"),
-    h("button", { type: "button", class: "btn btn-secondary btn-sm", id: "btn-download-txt", onclick: () => runExport("txt", null, "download") }, icon("download"), "Plain text (.txt)")));
+    h("button", { type: "button", class: "btn btn-secondary btn-sm", id: "btn-download-txt", onclick: () => runExport("txt", null, "download") }, icon("download"), "Plain text (.txt)"),
+    h("button", { type: "button", class: "btn btn-secondary btn-sm", id: "btn-download-pdf", onclick: () => runExport("pdf", null, "download") }, icon("download"), "PDF (.pdf)"),
+    h("button", { type: "button", class: "btn btn-secondary btn-sm", id: "btn-download-docx", onclick: () => runExport("docx", null, "download") }, icon("download"), "Word (.docx)")));
   root.append(h("div", { class: "brief-legend" },
     badge("confirmed", "Client-stated"), badge("unclear"), badge("missing"), badge("user"), badge("tension"),
     h("span", { class: "hint" }, "Only verified client statements fill factual fields. Everything else says “To be confirmed”.")));

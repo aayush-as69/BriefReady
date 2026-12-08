@@ -78,7 +78,7 @@ def test_answer_and_export_validation(client):
     assert post(client, "/api/answer", dict(good, documents={"request": REQUEST, "reply-1": "dup"})).status_code == 400
     bad_items = dict(good, analysis={"items": [{"id": "../../etc", "category": "budget"}], "project_types": []})
     assert post(client, "/api/answer", bad_items).status_code == 400
-    assert post(client, "/api/export", {"format": "pdf", "brief": {}}).status_code == 400
+    assert post(client, "/api/export", {"format": "html", "brief": {}}).status_code == 400  # pdf and docx became formats in Feature 7
     assert post(client, "/api/export", {"format": "md", "section": "../x", "brief": {}}).status_code == 400
     ok = post(client, "/api/export", {"format": "md", "brief": {"sections": []}}).get_json()
     assert ok["filename"].endswith(".md") and "To be confirmed" in ok["content"]

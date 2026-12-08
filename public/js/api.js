@@ -17,7 +17,11 @@ export async function api(path, body) {
     data = null;
   }
   if (!response.ok) {
-    throw new Error((data && data.error) || `The request failed (status ${response.status}). Please try again.`);
+    const err = new Error((data && data.error) || `The request failed (status ${response.status}). Please try again.`);
+    err.status = response.status;
+    err.code = data && data.code;
+    err.data = data;
+    throw err;
   }
   return data;
 }
