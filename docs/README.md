@@ -16,6 +16,7 @@ Start with the **user guide** if you use BriefReady. Start with **deployment** i
 
 ## Building on BriefReady
 
+- [Design system](design-system.md): colour, type, spacing, components and breakpoints.
 - [Architecture](architecture.md): data flow, the item data model, modules, verifier rules and how dates, money and counts are read.
 - [HTTP API](api.md): endpoints, request formats and error codes.
 - [Testing](testing.md): test suites, how to run them, and the results recorded for each feature.

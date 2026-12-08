@@ -24,7 +24,9 @@ reply ─► api.answer ─► answerback.apply_reply
                           ├─ extract negative answers / correction cues / retraction instructions
                           ├─ match by taxonomy category; one reply item resolves at most one open decision
                           └─ returns changes (change-log rows), brief operations, new questions/tensions
-export ─► api.export ─► brief.render_export (Markdown / text), after sanitising the client-supplied brief
+export ─► api.export ─► sanitise brief, checklist, questions, meta
+                          ├─ brief.reverify(brief, checklist, documents)   quotes re-checked against the sent sources
+                          └─ brief.render_export (Markdown / text) · pdf_export · docx_export (via document.blocks)
 ```
 
 ## Data model (item)
@@ -73,7 +75,10 @@ quotation, so the original and updated sources stay separate.
   verified span; two kinds: `potential_tension` and `contradiction`.
 - **questions.py** – one question per taxonomy category (highest priority wins, all covered items listed), ranked by priority and
   taxonomy order, capped at 8 with the overflow returned separately.
-- **brief.py** – brief sections, checklist, sanitising of client-supplied export payloads, Markdown/text rendering.
+- **brief.py** – brief sections, checklist, sanitising of client-supplied export payloads, quotation re-check for exports
+  (an entry whose quotation is not in the source becomes *Awaiting confirmation*), Markdown/text rendering.
+- **document.py** – the brief as plain blocks (title page, metadata and status tables, sections, grouped questions) shared by
+  **pdf_export.py** (base-14 fonts, embedded logo, page numbers) and **docx_export.py** (stdlib zip, logo, footer page field).
 - **answerback.py** – see below. **ai.py** – optional model proposals. **service.py** – orchestration and mode selection.
 - **api.py** – the only place that validates requests. Flask and the Node bridge both call `api.handle`.
 
@@ -92,11 +97,43 @@ validation, or failed verification). The mode and a note are returned with every
 
 ## Frontend
 
-Vanilla ES modules in `public/js`: `dom.js` (element builder — text nodes only, never HTML; icons; copy/download), `api.js`,
-`state.js` (in-memory session, undo/redo snapshots), `draft.js` (opt-in browser-local draft storage), `source.js`
-(segment-based highlighter + evidence inspector), `views.js` (analysis, tensions, questions), `brief.js` (brief, checklist,
-export), `reply.js` (answer-back, change log), `main.js` (boot, tabs, flow). Rendering is “rebuild the active panel”; text
-inputs update state without re-rendering.
+Vanilla ES modules in `public/js`, no build step. Styles are `css/tokens.css` (design tokens), `css/components.css` and
+`css/app.css`; see [design-system.md](design-system.md).
+
+| Module | Role |
+|---|---|
+| `dom.js` | Element builder (text nodes only, never HTML), icons, badges, toast, copy and download |
+| `ui.js` | Dialogs (`openDialog`, `confirmDialog`), focus trapping, `inert` isolation, menus |
+| `state.js` | The in-memory session, undo/redo snapshots, entry status (`entryStatus`), per-entry history (`logEvent`) |
+| `api.js` · `resilience.js` · `legacy.js` | API calls with timeouts and plain-language errors; global error notice; old-browser message |
+| `source.js` | Source highlighting and the evidence inspector |
+| `views.js` | Analysis summary, requirement list, conflicts (resolve / ignore) |
+| `brief.js` | Brief editor and checklist |
+| `questions.js` | Grouped questions and the clarification email |
+| `reply.js` | Answer-back review, apply, change log |
+| `history.js` · `timeline.js` | Per-requirement history |
+| `present.js` | Presentation mode |
+| `export.js` | Export payloads, print fallback |
+| `draft.js` · `persist.js` | Opt-in local draft: storage, and the autosave / restore interface |
+| `main.js` | Boot, view routing, rendering, keyboard shortcuts |
+
+The workspace has six views (`intake`, `analysis`, `brief`, `questions`, `reply`, `history`). `setView` shows one at a
+time. A change dispatches `br:render`, which rebuilds every view from `state`; typing updates `state` without
+re-rendering, so focus and the caret are never lost (`br:edited` only repaints the header).
+
+### Entry status and history
+
+`entryStatus(entry)` gives one of four states shown in the brief: `client` (verified client wording), `edited` (client
+wording you changed), `unresolved` (unclear, missing or conflict) and `awaiting` (added by you, or not verified). Each
+brief entry carries a `history` array of events, `{at, type, by, ...}`, where `by` is `analysis`, `you` or the reply
+document id. Events: extracted, added, edited (one per editing session), restored, priority, moved, and from replies
+answered, negative, corrected, clarified, retracted, accepted. A user edit is always `by: "you"`; only answer-back adds
+client events, and only from a verified quotation. History is kept in the tab (and in the draft, if enabled) and is
+limited to the current brief: there is no cross-project audit log.
+
+`answerback.apply_reply` tags every change-log row with a `change_type` (answered, negative, corrected, retracted,
+removed, clarified, still_unclear, added) and every unmatched statement with a `kind` (conflict, ambiguous_correction,
+ambiguous_retraction, unmatched, superseded), which the review screen uses to group them. A whole reply is one undo step.
 
 ## Local draft recovery
 

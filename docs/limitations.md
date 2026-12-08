@@ -20,6 +20,7 @@ BriefReady is built so that what it misses shows up as **Missing** or **Unclear*
 
 - **PDF** export covers Western European characters only. For other scripts, use Word export or your browser's Save as PDF.
 - **Undo and redo** cover the current tab only.
+- **One brief at a time.** There is no project list, account or audit log. Requirement history covers the current brief only, and lives in the tab (and in the draft, if you turn draft recovery on).
 - **Draft recovery** is not encrypted.
 - The **rate limiter** keeps its counts in memory, separately in each server process.
 - The **optional AI path** has been tested with a fake transport (schema validation, made-up quotations, masking, fallback), but **not against the live Anthropic API**.
@@ -33,7 +34,7 @@ Newer browser features are optional, and the app falls back when they're missing
 
 | Missing feature | What happens |
 |---|---|
-| IntersectionObserver | The section menu doesn't highlight the current section |
+| IntersectionObserver | Nothing; the workspace no longer uses it |
 | Async clipboard | Copying uses the older method, or asks you to copy by hand |
 | `inert` | The presentation hides the page behind it from screen readers with `aria-hidden` |
 | Fullscreen API | The Full screen button is hidden |

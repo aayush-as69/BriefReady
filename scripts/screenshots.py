@@ -27,7 +27,7 @@ def shot(page, name, selector=None):
     if selector:
         page.evaluate("""sel => {
             const top = document.querySelector(sel).getBoundingClientRect().top + window.scrollY;
-            window.scrollTo(0, Math.max(0, top - 130));  // room for the sticky header and stage bar
+            window.scrollTo(0, Math.max(0, top - 80));  // room for the sticky header
         }""", selector)
         page.wait_for_timeout(300)
     page.screenshot(path=path)
@@ -53,28 +53,37 @@ with sync_playwright() as p:
 
     page.click("#btn-analyze")
     page.wait_for_selector("#workspace:not([hidden])")
-    page.locator(".item.confirmed .item-main").first.click()
-    shot(page, "03-analysis.png", "#workspace")
+    page.locator(".item.unclear .item-main").first.click()
+    page.evaluate("window.scrollTo(0, 0)")
+    page.wait_for_timeout(300)
+    shot(page, "03-analysis.png")
 
     shot(page, "04-tensions.png", "#sec-tensions")
-    shot(page, "05-brief.png", "#sec-brief")
 
+    page.click("[data-view-link='brief']")
+    shot(page, "05-brief.png")
+
+    page.click("[data-view-link='questions']")
     page.click("#btn-email")
     page.wait_for_selector("#email-text")
-    shot(page, "06-questions-email.png", "#sec-questions")
+    shot(page, "06-questions-email.png")
 
+    page.click("[data-view-link='reply']")
     page.click("#btn-sample-reply")
     page.click("#btn-apply-reply")
+    page.wait_for_selector("#btn-confirm-reply")
+    shot(page, "07-answer-back.png")
     page.click("#btn-confirm-reply")
     page.wait_for_selector("#changes-list .change")
     page.wait_for_timeout(5000)  # let the confirmation toast fade
-    shot(page, "07-answer-back.png", "#changes-list")
 
-    page.evaluate("window.scrollTo(0, 0)")
+    page.click("[data-view-link='history']")
+    shot(page, "08-history.png")
+
     page.click("#btn-present")
-    page.wait_for_selector(".present-dialog, [role=dialog]")
+    page.wait_for_selector("#presentation")
     page.wait_for_timeout(300)
-    shot(page, "08-present.png")
+    shot(page, "09-present.png")
 
     browser.close()
 server.shutdown()

@@ -6,14 +6,14 @@
 
 Every fact is tied to the client's own words. Anything vague or undecided stays open, and comes with a question to ask.
 
-![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-1c58f2)
-![Flask](https://img.shields.io/badge/backend-Flask-1c58f2)
-![Vanilla JS](https://img.shields.io/badge/frontend-vanilla%20JS%2C%20no%20build-1c58f2)
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-17606f)
+![Flask](https://img.shields.io/badge/backend-Flask-17606f)
+![Vanilla JS](https://img.shields.io/badge/frontend-vanilla%20JS%2C%20no%20build-17606f)
 ![No API key needed](https://img.shields.io/badge/API%20key-not%20required-16a34a)
 
 [Quick start](#quick-start) · [How it works](#how-it-works) · [Features](#features) · [Documentation](docs/README.md) · [Deploy](docs/deployment.md)
 
-<img src="docs/screenshots/03-analysis.png" alt="BriefReady analysing an e-commerce request: 11 confirmed facts, 3 unclear terms, 8 missing decisions and 2 conflicts, with the client's words highlighted" width="900">
+<img src="docs/screenshots/03-analysis.png" alt="BriefReady analysing an e-commerce request, with the evidence inspector explaining an unclear term and the client's words highlighted" width="900">
 
 </div>
 
@@ -69,25 +69,26 @@ flowchart LR
 
 **Analysis**
 - Paste text, or upload a `.txt`, `.md`, `.eml` or `.docx` file, which is read in memory and never stored.
-- Click any item to highlight the exact phrase it came from.
+- Click any item to highlight the exact phrase it came from. An evidence inspector shows its position, verification, why it was classified that way and related conflicts.
 - Spots conflicts, such as "one page" vs "6 pages", or "tomorrow" vs "advanced".
 - Treats ambiguous dates, currencies and counts as Unclear and asks about them rather than guessing.
 
 **Brief**
 - Brief in 11 sections, with editing, undo and redo, Must / Should / Could priorities, moving entries between sections, filters and search.
-- Edits keep the original quotation, and "Restore original wording" brings the client's wording back.
+- Four visible entry states: client wording, edited by you, unresolved and awaiting confirmation. Edits keep the original quotation, and "Restore original wording" brings the client's wording back.
+- Each requirement keeps its own history of what was extracted, what you changed and what each client reply changed. Your edits are never labelled as client-approved.
 - Deliverables checklist built only from confirmed deliverables.
 
 </td><td width="50%" valign="top">
 
 **Client work**
-- Prioritised client questions that you can edit, copy and select.
+- Client questions grouped by topic (critical, scope, budget, timeline and more), which you can edit, reorder, mark answered, copy and select.
 - A clarification email drafted in your own words. BriefReady never sends it.
-- Answer-back reads replies such as "no budget limit", "actually, the deadline is May 20" and "ignore the deadline I mentioned".
+- Answer-back reads replies such as "no budget limit", "actually, the deadline is May 20" and "ignore the deadline I mentioned", and shows every proposed change for review before it is applied. One Undo reverses a whole reply.
 - A presentation mode for client calls, with a cover slide, each agreed section, open decisions and next steps.
 
 **Output and reliability**
-- Export to Markdown, plain text, PDF or Word, generated on your own server.
+- Export to Markdown, plain text, PDF or Word, generated on your own server, with a title page, metadata and page numbers. Quotations are re-checked against the source before export.
 - Optional draft recovery, off by default, which saves only in your browser.
 - Clear messages when you're offline, the server is slow or a request times out. Your work is kept.
 - Keyboard and screen-reader support, checked with axe-core.
@@ -99,7 +100,7 @@ See the **[user guide](docs/user-guide.md)** for a walkthrough with screenshots.
 
 | Brief | Client reply | Presentation |
 |---|---|---|
-| <img src="docs/screenshots/05-brief.png" alt="Editable project brief"> | <img src="docs/screenshots/07-answer-back.png" alt="Change log after a client reply"> | <img src="docs/screenshots/08-present.png" alt="Client presentation cover slide"> |
+| <img src="docs/screenshots/05-brief.png" alt="Editable project brief"> | <img src="docs/screenshots/07-answer-back.png" alt="Reviewing a client reply before it is applied"> | <img src="docs/screenshots/09-present.png" alt="Client presentation cover slide"> |
 
 ## Privacy by design
 
