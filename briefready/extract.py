@@ -241,7 +241,8 @@ _NEGATIVE_PATTERNS = [
     ("technical_requirements", r"(?<![\w-])no\s+(?:specific\s+|particular\s+|special\s+)?(?:technical\s+)?(?:requirements?|stack|technology)(?:\s+preferences?)?(?![\w-])"),
     ("technical_requirements", r"(?<![\w-])no\s+(?:technology|tech)\s+preference(?![\w-])"),
     ("platform_deployment", r"(?<![\w-])no\s+(?:specific\s+|particular\s+)?(?:platform|hosting|domain)\s+(?:preferences?|requirements?)(?![\w-])"),
-    ("integrations", r"(?<![\w-])no\s+(?:specific\s+|particular\s+)?(?:integrations?|external\s+services|third[- ]party\s+services)(?![\w-])"),
+    ("integrations", r"(?<![\w-])no\s+(?:specific\s+|particular\s+|external\s+|outside\s+|third[- ]party\s+)?(?:integrations?|external\s+services|third[- ]party\s+services)(?:\s+(?:is|are)\s+(?:required|needed|necessary))?(?![\w-])"),
+    ("technical_requirements", r"(?<![\w-])(?:no|(?:we|i)\s+(?:do\s+not|don't|don\u2019t)\s+have\s+(?:an?|any))\s+existing\s+(?:system|software|website|site|app|application|platform|database)s?(?![\w-])"),
     ("dependencies", r"(?<![\w-])no\s+(?:third[- ]party\s+)?dependencies(?![\w-])"),
     ("acceptance_criteria", r"(?<![\w-])no\s+(?:specific\s+)?(?:acceptance\s+criteria|revisions?|revision\s+rounds?)(?![\w-])"),
 ]
@@ -254,9 +255,16 @@ _RETRACT_STATE = re.compile(
     r"(?:no\s+longer\s+(?:applies|matters|relevant)|does(?:n't|n\u2019t| not)\s+apply|"
     r"is\s+(?:cancelled|canceled|withdrawn|retracted|off))(?![\w-])", re.I)
 
+# "We no longer need the mobile app" / "we don't need the login any more": withdraws an earlier request.
+# A plain "we do not need X" is an exclusion, handled by the answer-back loop, not a retraction.
+_RETRACT_NEED = re.compile(
+    r"(?<![\w-])(?:we|i)\s+(?:no\s+longer\s+(?:need|want|require)|(?:do\s+not|don't|don\u2019t)\s+(?:need|want|require)"
+    r"(?=[^.;!?\n]{1,80}?\s+any\s*more\b))\s+(?:(?:the|a|an|that|this|our|my)\s+)?"
+    r"(?P<target>[^.;!?\n]{1,80}?)(?=\s+any\s*more\b|\s*[.;!?\n]|\s*$)", re.I)
+
 _CORRECTION_RX = re.compile(
     r"(?<![\w-])(?:actually|in\s+fact|correction|correct|to\s+correct|i\s+(?:meant|mean)|rather\s+than|"
-    r"instead(?:\s+of)?|changed?\s+my\s+mind|change\s+(?:the|my|our|it)|update\s+(?:the|my|our|it)|"
+    r"instead(?:\s+of)?|changed?\s+(?:my|our)\s+minds?|incorrect|change\s+(?:the|my|our|it)|update\s+(?:the|my|our|it)|"
     r"revis(?:e|ed)\s+(?:the|my|our|it)|move\s+(?:the|my|our|it)|make\s+it|sorry|my\s+mistake|"
     r"mistake|wrong|no\s+longer)(?![\w-])", re.I)
 
@@ -321,6 +329,8 @@ def find_retractions(text):
             target_start += lead.end()
         if target_start < end:
             add(m.start(), end, target_start, end)
+    for m in _RETRACT_NEED.finditer(text):
+        add(m.start(), m.end(), m.start("target"), m.end("target"))
     for m in _RETRACT_STATE.finditer(text):
         add(m.start(), m.end(), m.start("target"), m.end("target"))
     return sorted(out, key=lambda r: r["start"])

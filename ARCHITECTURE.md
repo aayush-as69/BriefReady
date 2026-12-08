@@ -41,8 +41,22 @@ export ─► api.export ─► brief.render_export (Markdown / text), after san
 
 Answer-back distinguishes three extra reply signals, all quote-verified against the reply before use: an explicit **negative
 answer** (`kind: negative`, e.g. “no budget limit”), an **explicit correction** (a correction cue in the same sentence permits
-replacing a Confirmed item), and a **retraction** (the targeted item becomes Missing again and its brief/checklist entry is
-removed). A corrected item keeps `history` entries for the values it replaced; nothing is recalled from outside the reply text.
+replacing a Confirmed item), and a **retraction** (“ignore the payment gateway”, “we no longer need the app”, or an exclusion
+that names an earlier item such as “we do not need user registration”).
+
+States after a reply:
+
+| State | Representation |
+|---|---|
+| Negative answer | Confirmed item with `kind: negative` / `exclusion`; its quote is the negative statement, never a positive requirement |
+| Corrected | Confirmed/Unclear item with `status: "corrected"`; `history[]` keeps the replaced evidence (`quote`, `start`, `end`, `doc`) |
+| Retracted | Removed from `items` and recorded in `analysis.retracted[]` with the `original` and `retraction` evidence; the decision reopens as Missing only if nothing else answers it |
+| Needs review | Not applied. Listed in `unmatched` with `review: true`: a contradiction without a correction cue, a correction or retraction that could mean more than one statement |
+
+`history` and `retracted` round-trip through the browser, so every call re-checks their quotes against the documents
+(`verified: false` on history that no longer matches; unverifiable retraction records are dropped). They are display
+evidence only and can never make anything Confirmed. Change-log entries carry `previous_quote/start/end/doc` next to the new
+quotation, so the original and updated sources stay separate.
 
 ## Modules
 

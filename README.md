@@ -170,8 +170,11 @@ is opt-in, stays in the browser’s `localStorage`, is never transmitted, and is
 - Negative answers (“no budget limit”, “no deadline”) are applied only when the phrase names the decision area explicitly.
   Ambiguous forms such as a bare “no preference” are listed as unmatched rather than guessed.
 - Corrections (“actually, the deadline is May 20”) replace a statement that was already Confirmed only when a correction cue
-  is present and the new quotation verifies. Retractions (“ignore the deadline I mentioned”) reopen the decision and remove its
-  brief/checklist entry. If a correction or retraction could refer to more than one earlier statement, nothing is changed.
+  is present and the new quotation verifies; the replaced quotation stays in the item's history. Retractions (“ignore the
+  deadline I mentioned”, “we no longer need the mobile app”) withdraw one statement, keep it in a “Retracted” list with both
+  quotations, and reopen the decision only if nothing else answers it. A reply that contradicts a Confirmed value without a
+  correction cue (“no budget limit” after “₹30,000”) changes nothing and is shown under **Needs your review**. If a correction
+  or retraction could refer to more than one earlier statement, nothing is changed.
 - Corrections and retractions are matched by category, known value and keywords. An unusually vague instruction such as
   “ignore my last message” is shown as unmatched instead of guessing which statement was meant.
 - Tensions are heuristics (see `tension.py`); “no tension detected” does not prove there is none.

@@ -98,9 +98,52 @@ def _text(data, key, required=True):
 
 _ITEM_KEYS = {"id", "label", "category", "kind", "text", "quote", "start", "end", "doc", "source", "verified", "priority",
               "explanation", "why_it_matters", "question", "value", "project_type", "vague_id", "history", "occurrences",
-              "must_contain", "decision_id", "verification", "category_label", "other_spans"}
+              "must_contain", "decision_id", "verification", "category_label", "other_spans", "status"}
 _ID_RE = re.compile(r"^[cum]\d{1,4}$")
 _DOC_RE = re.compile(r"^(?:request|reply-\d{1,3})$")
+
+
+def _sanitize_evidence(ev, extra=()):
+    """One piece of round-tripped evidence: typed fields only. Quotes are re-verified by answerback."""
+    if not isinstance(ev, dict):
+        return None
+    out = {}
+    for k in ("quote",) + tuple(extra):
+        v = ev.get(k)
+        out[k] = v[:700] if isinstance(v, str) else None
+    for k in ("start", "end"):
+        v = ev.get(k)
+        out[k] = v if isinstance(v, int) and not isinstance(v, bool) else None
+    doc = ev.get("doc")
+    out["doc"] = doc if isinstance(doc, str) and _DOC_RE.match(doc) else None
+    return out
+
+
+def _sanitize_evidence_list(raw, limit, extra=()):
+    if not isinstance(raw, list):
+        return []
+    return [e for e in (_sanitize_evidence(x, extra) for x in raw[:limit]) if e is not None]
+
+
+def _sanitize_retracted(raw):
+    if raw is None:
+        return []
+    if not isinstance(raw, list) or len(raw) > 300:
+        raise ApiError(400, "'analysis.retracted' must be a list of at most 300 records.")
+    cats = set(taxonomy.DECISION_BY_ID) | {"context"}
+    out = []
+    for rec in raw:
+        if not isinstance(rec, dict) or rec.get("category") not in cats:
+            continue
+        rid = rec.get("id")
+        out.append({
+            "id": rid if isinstance(rid, str) and _ID_RE.match(rid) else None,
+            "category": rec["category"], "category_label": taxonomy.label_for(rec["category"]),
+            "at": rec.get("at")[:40] if isinstance(rec.get("at"), str) else None,
+            "original": _sanitize_evidence(rec.get("original"), ("label", "kind")),
+            "retraction": _sanitize_evidence(rec.get("retraction")),
+        })
+    return out
 
 
 def _sanitize_items(raw):
@@ -126,7 +169,9 @@ def _sanitize_items(raw):
         clean["kind"] = clean["kind"][:20]
         clean["value"] = clean["value"] if isinstance(clean.get("value"), dict) else None
         clean["must_contain"] = [s for s in clean.get("must_contain", []) if isinstance(s, str)][:5] if isinstance(clean.get("must_contain"), list) else []
-        clean["history"] = clean["history"][:20] if isinstance(clean.get("history"), list) else []
+        clean["history"] = _sanitize_evidence_list(clean.get("history"), 20, ("label", "kind", "event"))
+        if clean.get("status") not in ("corrected",):
+            clean.pop("status", None)
         clean.setdefault("occurrences", 1)
         out.append(clean)
     return out
@@ -171,7 +216,8 @@ def _answer(data):
     if not isinstance(analysis, dict):
         raise ApiError(400, "'analysis' is required.")
     types = [t for t in analysis.get("project_types", []) if isinstance(t, str)][:10] if isinstance(analysis.get("project_types"), list) else []
-    clean = {"items": _sanitize_items(analysis.get("items")), "project_types": types}
+    clean = {"items": _sanitize_items(analysis.get("items")), "project_types": types,
+             "retracted": _sanitize_retracted(analysis.get("retracted"))}
     return answerback.apply_reply(docs, clean, doc_id, reply)
 
 

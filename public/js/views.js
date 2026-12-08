@@ -18,6 +18,8 @@ function itemCard(it) {
   if (it.label === "missing") head.append(priorityBadge(it.priority || "medium"));
   if (it.verified === true && it.label !== "missing") head.append(h("span", { class: "meta" }, "✔ quote verified"));
   if (it.doc && it.doc !== "request") head.append(h("span", { class: "meta" }, "from " + it.doc.replace("reply-", "client reply ")));
+  if (it.status === "corrected") head.append(badge("corrected"));
+  if (it.label === "confirmed" && (it.kind === "negative" || it.kind === "exclusion")) head.append(h("span", { class: "meta" }, "explicit “no” answer"));
   const main = h("button", { type: "button", class: "item-main", onclick: () => selectAnalysisItem(it) },
     head,
     it.label === "missing" ? h("span", { class: "quote" }, it.text + " — not mentioned in the request") : quoteLine(it),
@@ -25,6 +27,11 @@ function itemCard(it) {
       ? h("span", { class: "meta", style: "display:block" }, `chars ${it.start}–${it.end}` + (it.occurrences > 1 ? ` · appears ${it.occurrences}×` : "") + (it.source === "ai" ? " · suggested by AI, verified" : ""))
       : null);
   const li = h("li", { class: `item ${it.label}`, dataset: { key: "item:" + it.id } }, main);
+  const earlier = (it.history || []).filter((e) => e && e.quote);
+  if (earlier.length) {
+    li.append(h("p", { class: "meta history" }, "Earlier: " + earlier.map((e) =>
+      `“${e.quote}” (${e.doc === "request" ? "original request" : String(e.doc).replace("reply-", "client reply ")}${e.verified === false ? ", could not be verified" : ""})`).join(" → ")));
+  }
   if (it.label !== "confirmed") {
     const body = h("dl", { class: "item-body" });
     if (it.explanation) body.append(h("div", null, h("dt", null, "Why this is unclear"), h("dd", null, it.explanation)));
@@ -61,6 +68,16 @@ export function renderAnalysis() {
     shown += list.length;
     root.append(h("h3", { class: "section-title" }, badge(label), title));
     root.append(h("ul", { class: "items" }, list.map(itemCard)));
+  }
+  const retracted = state.analysis.retracted || [];
+  if (state.filter === "all" && retracted.length) {
+    shown += retracted.length;
+    root.append(h("h3", { class: "section-title" }, badge("retracted"), "Retracted — withdrawn by the client; kept for the record"));
+    root.append(h("ul", { class: "items" }, retracted.map((r) => h("li", { class: "item retracted" },
+      h("div", { class: "item-body", style: "padding-top:8px" },
+        h("span", { class: "item-head" }, badge("retracted"), h("span", { class: "badge badge-cat" }, r.category_label)),
+        h("span", { class: "quote retracted-quote" }, "“" + r.original.quote + "”"),
+        h("p", { class: "meta" }, `Originally in the ${r.original.doc === "request" ? "original request" : r.original.doc.replace("reply-", "client reply ")}. Withdrawn in ${r.retraction.doc.replace("reply-", "client reply ")}: “${r.retraction.quote}”`))))));
   }
   if (!shown) root.append(h("p", { class: "empty" }, "Nothing in this category."));
   return root;

@@ -242,3 +242,29 @@ def test_draft_recovery_survives_reload(page):
         "[...document.querySelectorAll('#brief-body textarea')].map(t => t.value).join('|')")
     page.uncheck("#draft-consent")  # dialog is auto-accepted by the fixture
     assert page.evaluate("Object.keys(localStorage).filter(k => k.startsWith('briefready.draft')).length") == 0
+
+
+def test_answer_back_shows_retractions_corrections_and_review_flags(page):
+    """Corrected, retracted and needs-review states are visible, and original evidence stays on screen."""
+    request = ("We need a web application for our store with social login and a payment gateway. "
+               "Our budget is ₹30,000. The deadline is 10 January.")
+    page.fill("#request-text", request)
+    page.click("#btn-analyze")
+    expect(page.locator("#workspace")).to_be_visible()
+    page.fill("#reply-text", "Ignore the previous payment gateway requirement. There is no deadline. "
+                             "Actually, the budget is ₹50,000, not ₹30,000.")
+    page.click("#btn-apply-reply")
+    preview = page.locator("#reply-preview")
+    expect(preview).to_contain_text("Retracted")
+    expect(preview).to_contain_text("Needs your review")
+    expect(preview).to_contain_text("contradicts the earlier statement")
+    expect(preview).to_contain_text("Earlier source kept: original request")
+    page.click("#btn-confirm-reply")
+    register = page.locator("#sec-register")
+    expect(register).to_contain_text("Retracted — withdrawn by the client")
+    expect(register.locator(".item.retracted .retracted-quote")).to_have_text("“payment”")
+    expect(register.locator(".badge-corrected")).to_have_count(1)
+    expect(register).to_contain_text("Earlier: “₹30,000” (original request)")
+    expect(page.locator("#change-log")).to_contain_text("original request, chars")
+    brief = page.evaluate("[...document.querySelectorAll('#brief-body textarea')].map(t => t.value).join('|')")
+    assert "payment" not in brief and "₹50,000" in brief and "₹30,000" not in brief

@@ -5,10 +5,41 @@ import { api } from "./api.js";
 import { select } from "./source.js";
 
 const rerender = () => window.dispatchEvent(new Event("br:render"));
-const NAMES = { confirmed: "Confirmed", unclear: "Unclear", missing: "Missing" };
+const NAMES = { confirmed: "Confirmed", unclear: "Unclear", missing: "Missing", retracted: "Retracted" };
+const docName = (doc) => (doc === "request" ? "original request" : String(doc || "").replace("reply-", "client reply "));
 
 function valueText(label, value) {
-  return value ? `“${value}”` : label === "missing" ? "(not mentioned)" : "—";
+  return value ? `“${value}”` : label === "missing" ? "(not mentioned)" : label === "retracted" ? "(withdrawn by the client)" : "—";
+}
+
+// Where the earlier statement came from: it is kept, not overwritten, when a reply corrects or retracts it.
+function previousSource(ch) {
+  if (!ch.previous_quote || !ch.previous_doc) return null;
+  return h("span", { class: "meta" }, `Earlier source kept: ${docName(ch.previous_doc)}, chars ${ch.previous_start}–${ch.previous_end}`);
+}
+
+function reviewList(list) {
+  return h("ul", { class: "items", style: "margin-top:8px" }, list.map((u) => h("li", { class: "item review" },
+    h("div", { class: "item-body", style: "padding-top:8px" },
+      h("span", { class: "item-head" }, u.review ? badge("review") : null, h("span", { class: "badge badge-cat" }, u.category_label)),
+      h("span", { class: "quote" }, "“" + u.quote + "”"), u.reason ? h("p", { class: "meta" }, u.reason) : null))));
+}
+
+function unmatchedSections(res) {
+  const flagged = res.unmatched.filter((u) => u.review);
+  const other = res.unmatched.filter((u) => !u.review);
+  const out = [];
+  if (flagged.length) {
+    out.push(h("h3", { class: "section-title" }, badge("review"), "Needs your review"));
+    out.push(h("p", { class: "hint" }, "These look like conflicts, unclear corrections or unclear retractions. Nothing was changed; check with the client."));
+    out.push(reviewList(flagged));
+  }
+  if (other.length) {
+    out.push(h("h3", { class: "section-title" }, "Information not matched to an open question"));
+    out.push(h("p", { class: "hint" }, "These statements were verified but did not answer any open decision, so they were not applied."));
+    out.push(reviewList(other));
+  }
+  return out;
 }
 
 function changeCard(ch) {
@@ -20,8 +51,9 @@ function changeCard(ch) {
       h("span", { "aria-label": "changed to" }, "→"),
       badge(ch.new_label === "confirmed" && ch.doc !== "request" ? "reply" : ch.new_label, NAMES[ch.new_label]),
       h("strong", null, valueText(ch.new_label, ch.new_value))),
+    previousSource(ch),
     h("button", { type: "button", class: "btn btn-ghost btn-sm", style: "justify-self:start", onclick: () => select({
-      keys: [], label: ch.new_label === "confirmed" ? "reply" : ch.new_label, title: ch.category_label, quote: ch.quote,
+      keys: [], label: ch.new_label === "confirmed" ? "reply" : ch.new_label === "retracted" ? "missing" : ch.new_label, title: ch.category_label, quote: ch.quote,
       start: ch.start, end: ch.end, doc: ch.doc, spans: [{ doc: ch.doc, start: ch.start, end: ch.end }],
       verification: { status: "verified" }, why: ch.reason,
     }) }, icon("target"), "Show quotation in the client reply"),
@@ -60,6 +92,7 @@ export function renderReply() {
         h("h3", { class: "section-title" }, n ? `Preview: ${n} decision${n > 1 ? "s" : ""} will change` : "Preview: nothing will change"),
         n ? h("ul", { class: "items", id: "preview-list" }, pending.res.changes.map(changeCard))
           : h("p", { class: "empty" }, "This reply does not answer any open decision. You can still save it, but no decision will change."),
+        ...unmatchedSections(pending.res),
         h("div", { class: "actions" }, confirm, h("button", { type: "button", class: "btn btn-ghost", onclick: () => { preview.hidden = true; ta.focus(); } }, "Edit reply")));
       preview.hidden = false;
       preview.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -85,11 +118,7 @@ export function renderReply() {
     } else {
       root.append(h("ul", { class: "items", id: "changes-list" }, res.changes.map(changeCard)));
     }
-    if (res.unmatched.length) {
-      root.append(h("h3", { class: "section-title" }, "Information not matched to an open question"));
-      root.append(h("p", { class: "hint" }, "These statements were verified but did not answer any open decision, so they were not applied."));
-      root.append(h("ul", { class: "items", style: "margin-top:8px" }, res.unmatched.map((u) => h("li", { class: "item" }, h("div", { class: "item-body", style: "padding-top:8px" }, h("span", { class: "badge badge-cat" }, u.category_label), h("span", { class: "quote" }, "“" + u.quote + "”"), u.reason ? h("p", { class: "meta" }, u.reason) : null)))));
-    }
+    root.append(...unmatchedSections(res));
     root.append(h("p", { class: "meta", style: "margin-top:12px" }, `${res.unresolved_remaining} decision${res.unresolved_remaining === 1 ? "" : "s"} remain unresolved.`));
   }
   return root;
@@ -101,7 +130,7 @@ async function fetchAnswer(replyText) {
   const docId = "reply-" + state.nextReply;
   const res = await api("/api/answer", {
     documents, doc_id: docId, reply: replyText,
-    analysis: { items: state.analysis.items, project_types: state.analysis.project_types },
+    analysis: { items: state.analysis.items, project_types: state.analysis.project_types, retracted: state.analysis.retracted || [] },
   });
   return { res, docId };
 }
@@ -179,7 +208,8 @@ export function renderChangelog() {
       h("td", null, String(c.n)),
       h("td", null, new Date(c.at).toLocaleTimeString()),
       h("td", null, c.category_label),
-      h("td", null, c.previous_label ? NAMES[c.previous_label] : "New", h("br"), valueText(c.previous_label, c.previous_value)),
+      h("td", null, c.previous_label ? NAMES[c.previous_label] : "New", h("br"), valueText(c.previous_label, c.previous_value),
+        c.previous_doc ? h("span", { class: "meta", style: "display:block" }, `${docName(c.previous_doc)}, chars ${c.previous_start}–${c.previous_end}`) : null),
       h("td", null, NAMES[c.new_label], h("br"), valueText(c.new_label, c.new_value)),
       h("td", null, c.quote ? `“${c.quote}”` : "—", h("br"), h("span", { class: "meta" }, `${c.doc.replace("reply-", "client reply ")}, chars ${c.start}–${c.end}`)),
       h("td", null, c.reason)));

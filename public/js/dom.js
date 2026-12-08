@@ -49,8 +49,8 @@ export function h(tag, attrs, ...children) {
 
 export const $ = (selector, root = document) => root.querySelector(selector);
 
-const LABELS = { confirmed: "Confirmed", unclear: "Unclear", missing: "Missing", user: "User-added", reply: "Confirmed (from reply)", tension: "Potential tension" };
-const LABEL_ICONS = { confirmed: "check-circle", reply: "check-circle", unclear: "help", missing: "x-circle", user: "edit", tension: "alert" };
+const LABELS = { confirmed: "Confirmed", unclear: "Unclear", missing: "Missing", user: "User-added", reply: "Confirmed (from reply)", tension: "Potential tension", retracted: "Retracted", corrected: "Corrected", review: "Needs review" };
+const LABEL_ICONS = { confirmed: "check-circle", reply: "check-circle", unclear: "help", missing: "x-circle", user: "edit", tension: "alert", retracted: "x-circle", corrected: "edit", review: "alert" };
 
 export function labelName(label) {
   return LABELS[label] || label;

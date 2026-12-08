@@ -86,6 +86,91 @@ def _now():
     return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
 
 
+def _evidence(item):
+    """The source evidence of ``item`` as a separate record (quote plus exact location)."""
+    return {"label": item.get("label"), "kind": item.get("kind"), "quote": item.get("quote"),
+            "start": item.get("start"), "end": item.get("end"), "doc": item.get("doc")}
+
+
+def _quote_holds(docs, ev):
+    """Is ``ev`` an exact quotation of its document? History is round-tripped through the browser."""
+    text = docs.get(ev.get("doc") or "")
+    start, end, quote = ev.get("start"), ev.get("end"), ev.get("quote")
+    return (isinstance(text, str) and isinstance(quote, str) and isinstance(start, int) and isinstance(end, int)
+            and not isinstance(start, bool) and not isinstance(end, bool) and 0 <= start < end <= len(text)
+            and text[start:end] == quote)
+
+
+def _check_history(docs, items):
+    """Mark each history entry as verified or not; history never feeds back into Confirmed."""
+    for it in items:
+        hist = []
+        for ev in it.get("history") or []:
+            if not isinstance(ev, dict):
+                continue
+            ev = dict(ev)
+            ev["verified"] = bool(ev.get("quote")) and _quote_holds(docs, ev)
+            hist.append(ev)
+        if hist or "history" in it:
+            it["history"] = hist
+
+
+def _check_retracted(docs, records):
+    """Keep only retraction records whose original and retraction quotes are both exact."""
+    out = []
+    for rec in records or []:
+        if not isinstance(rec, dict):
+            continue
+        orig, sig = rec.get("original"), rec.get("retraction")
+        if isinstance(orig, dict) and isinstance(sig, dict) and _quote_holds(docs, orig) and _quote_holds(docs, sig):
+            out.append(rec)
+    return out
+
+
+# Categories that normally hold a single value: a second, different value is a conflict.
+_SINGLE_VALUE_KINDS = {"budget": {"budget"}, "deadline_milestones": {"date", "timeline", "deadline"}}
+_NEGATIVE_KINDS = ("negative", "exclusion")
+
+
+def _conflicting_item(ans, items):
+    """The confirmed earlier statement that ``ans`` contradicts, if any (no correction cue given)."""
+    same = [i for i in items if i["category"] == ans["category"] and i["label"] == "confirmed"
+            and i.get("quote") and not (i.get("doc") == ans.get("doc") and i.get("start") == ans.get("start"))]
+    if not same:
+        return None
+    if ans.get("kind") in _NEGATIVE_KINDS:
+        positive = [i for i in same if i.get("kind") not in _NEGATIVE_KINDS]
+        if ans["category"] in ("features", "integrations", "deliverables"):
+            # "no payments" only contradicts a statement about payments.
+            wanted = _tokens(ans.get("quote"))
+            positive = [i for i in positive if wanted & _tokens(i.get("quote"))]
+        return positive[0] if positive else None
+    kinds = _SINGLE_VALUE_KINDS.get(ans["category"])
+    if kinds and ans.get("kind") in kinds:
+        clash = [i for i in same if i.get("kind") in kinds and _norm(i.get("quote")) != _norm(ans.get("quote"))]
+        return clash[0] if clash else None
+    return None
+
+
+def _named_exclusion_target(ans, items):
+    """For "we do not need user registration": the one confirmed item the exclusion names."""
+    if ans.get("kind") not in _NEGATIVE_KINDS:
+        return None
+    said = _norm(ans.get("quote"))
+    named = [i for i in items if i["label"] in ("confirmed", "unclear") and i.get("kind") not in _NEGATIVE_KINDS
+             and i["category"] in ("features", "integrations", "deliverables", ans["category"])
+             and i.get("quote") and len(_norm(i["quote"])) >= 3 and re.search(r"\b%s\b" % re.escape(_norm(i["quote"])), said)]
+    if not named:
+        return None
+    named.sort(key=lambda i: len(i["quote"]), reverse=True)
+    longest = _norm(named[0]["quote"])
+    # One target only: the longest named item, and every other match is part of it ("social login" vs "login").
+    others = [_norm(n["quote"]) for n in named[1:]]
+    if all(o in longest and o != longest for o in others):
+        return named[0]
+    return None
+
+
 def _value_text(item):
     if item is None:
         return None
@@ -106,6 +191,8 @@ def apply_reply(docs, analysis, reply_doc_id, reply_text):
     docs = dict(docs)
     docs[reply_doc_id] = reply_text
     items, _ = verifier.verify_items(docs, analysis["items"])  # never trust round-tripped items
+    _check_history(docs, items)
+    retracted = _check_retracted(docs, analysis.get("retracted"))
     types = list(analysis.get("project_types", []))
 
     reply_items, _t, _s = engine.extract_items(reply_text, reply_doc_id)
@@ -132,9 +219,10 @@ def apply_reply(docs, analysis, reply_doc_id, reply_text):
     answers = [a for a in answers if not is_old(a)]
 
     by_id = {i["id"]: i for i in items}
-    counters = _counters(items)
+    counters = _counters(items + [{"id": r["id"]} for r in retracted if isinstance(r.get("id"), str)])  # never reuse a retracted id
     changes, brief_remove, brief_add, unmatched = [], [], [], []
     blocked = set()  # answer offsets that must not become new items
+    removed = set()  # ids withdrawn by a retraction (kept only in ``retracted``)
     used = set()
 
     def log(item, prev, reason):
@@ -144,8 +232,50 @@ def apply_reply(docs, analysis, reply_doc_id, reply_text):
             "previous_label": prev["label"] if prev else None, "new_label": item["label"],
             "previous_value": _value_text(prev) if prev else None, "new_value": item.get("quote"),
             "quote": item.get("quote"), "start": item.get("start"), "end": item.get("end"), "doc": item.get("doc"),
+            "previous_quote": prev.get("quote") if prev else None, "previous_start": prev.get("start") if prev else None,
+            "previous_end": prev.get("end") if prev else None, "previous_doc": prev.get("doc") if prev else None,
             "reason": reason,
         })
+        return changes[-1]
+
+    def review(ans, reason):
+        blocked.add((ans["start"], ans["end"]))
+        unmatched.append({"quote": ans["quote"], "start": ans["start"], "end": ans["end"],
+                          "category_label": taxonomy.label_for(ans["category"]), "label": ans["label"],
+                          "review": True, "reason": reason})
+
+    def retract(target, sig, reason):
+        """Withdraw ``target`` without deleting its evidence; reopen the decision only if nothing else answers it."""
+        prev = dict(target)
+        retracted.append({
+            "id": target["id"], "category": target["category"], "category_label": taxonomy.label_for(target["category"]),
+            "original": _evidence(prev), "at": _now(),
+            "retraction": {"quote": sig["quote"], "start": sig["start"], "end": sig["end"], "doc": sig["doc"]},
+        })
+        others = [i for i in by_id.values() if i["id"] != target["id"] and i["category"] == target["category"]
+                  and i["label"] in ("confirmed", "unclear")]
+        decision = taxonomy.DECISION_BY_ID.get(target["category"])
+        if others or decision is None:
+            del by_id[target["id"]]
+            removed.add(target["id"])
+            note = " Other statements about this decision still stand."
+        else:
+            new = dict(target)
+            new.update({
+                "label": "missing", "kind": "decision", "decision_id": decision["id"], "text": decision["label"],
+                "quote": None, "start": None, "end": None, "doc": None, "source": "answer",
+                "priority": taxonomy.priority_for(decision, types), "why_it_matters": decision["why"],
+                "question": taxonomy.question_for(decision, types), "verified": None,
+                "verification": {"status": "not_applicable", "reason": "The client retracted the earlier statement."},
+                "history": (target.get("history") or []) + [dict(_evidence(prev), event="retracted")],
+            })
+            for key in ("explanation", "value", "must_contain", "project_type", "vague_id", "status"):
+                new.pop(key, None)
+            by_id[target["id"]] = new
+            note = " The decision is open again; no replacement was assumed."
+        entry = log({"id": target["id"], "category": target["category"], "label": "retracted", "quote": sig["quote"],
+                     "start": sig["start"], "end": sig["end"], "doc": sig["doc"]}, prev, reason + note)
+        entry["new_value"] = None
 
     # 1. Retractions come first: a later replacement in the same reply can then
     #    resolve the decision again as an ordinary answer.
@@ -153,26 +283,21 @@ def apply_reply(docs, analysis, reply_doc_id, reply_text):
         target = _match_retraction_target(sig, list(by_id.values()))
         if target is None:
             unmatched.append({"quote": sig["quote"], "start": sig["start"], "end": sig["end"],
-                              "category_label": "Retraction", "label": "confirmed",
-                              "reason": "This retraction did not clearly name an earlier statement, so nothing was withdrawn."})
+                              "category_label": "Retraction", "label": "confirmed", "review": True,
+                              "reason": "This retraction did not clearly name an earlier statement, so nothing was withdrawn. "
+                                        "Check with the client which requirement they mean."})
             continue
-        decision = taxonomy.DECISION_BY_ID.get(target["category"])
-        if decision is None:
+        retract(target, sig, "The client retracted this statement. The original quotation is kept in the retraction record.")
+
+    # 1b. "We do not need user registration" names an earlier requirement: withdraw that one.
+    for ans in sorted(answers, key=lambda a: a["start"]):
+        if is_correction(ans):
+            continue  # "Actually, no payments" is handled as a correction below
+        target = _named_exclusion_target(ans, list(by_id.values()))
+        if target is None:
             continue
-        prev = dict(target)
-        new = dict(target)
-        new.update({
-            "label": "missing", "kind": "decision", "decision_id": decision["id"], "text": decision["label"],
-            "quote": None, "start": None, "end": None, "doc": None, "source": "answer",
-            "priority": taxonomy.priority_for(decision, types), "why_it_matters": decision["why"],
-            "question": taxonomy.question_for(decision, types), "verified": None,
-            "verification": {"status": "not_applicable", "reason": "The client retracted the earlier statement."},
-            "history": (target.get("history") or []) + [{"label": prev["label"], "quote": prev.get("quote")}],
-        })
-        for key in ("explanation", "value", "must_contain", "project_type", "vague_id"):
-            new.pop(key, None)
-        by_id[target["id"]] = new
-        log(new, prev, "The client retracted this statement. The decision is open again; no replacement was assumed.")
+        blocked.add((ans["start"], ans["end"]))
+        retract(target, ans, "The client said this is not needed. The original quotation is kept in the retraction record.")
 
     # 2. An explicit correction replaces a statement that was already Confirmed.
     #    Without a correction cue it stays unmatched (never silently rewritten).
@@ -197,7 +322,9 @@ def apply_reply(docs, analysis, reply_doc_id, reply_text):
                 blocked.add((ans["start"], ans["end"]))
                 unmatched.append({"quote": ans["quote"], "start": ans["start"], "end": ans["end"],
                                   "category_label": taxonomy.label_for(ans["category"]), "label": ans["label"],
-                                  "reason": "The correction could refer to more than one earlier statement, so it was not applied."})
+                                  "review": True,
+                                  "reason": "The correction could refer to more than one earlier statement, so it was not applied. "
+                                            "Check with the client which one they mean."})
                 continue
         target = targets[0]
         prev = dict(target)
@@ -205,8 +332,8 @@ def apply_reply(docs, analysis, reply_doc_id, reply_text):
         new.update({k: ans.get(k) for k in ("quote", "start", "end", "doc", "kind", "value", "text")})
         new.update({
             "label": ans["label"], "verified": True, "verification": ans["verification"], "source": "answer",
-            "history": (target.get("history") or []) + [{"label": prev["label"], "quote": prev.get("quote")}],
-            "corrected": True,
+            "history": (target.get("history") or []) + [dict(_evidence(prev), event="corrected")],
+            "status": "corrected",
         })
         if ans["label"] == "unclear":
             for k in ("explanation", "why_it_matters", "question", "priority"):
@@ -230,6 +357,12 @@ def apply_reply(docs, analysis, reply_doc_id, reply_text):
     for ans in sorted(answers, key=lambda a: (a["label"] != "confirmed", a["start"])):
         if (ans["start"], ans["end"]) in blocked:
             continue
+        if not is_correction(ans):
+            clash = _conflicting_item(ans, list(by_id.values()))
+            if clash is not None:
+                review(ans, "This contradicts the earlier statement \u201c%s\u201d and the client did not say it is a "
+                            "correction, so nothing was changed. Ask the client which one is right." % clash["quote"])
+                continue
         target = next((u for u in unresolved if u["id"] not in used and u["category"] == ans["category"]
                        and not (ans["label"] == "unclear" and u["label"] == "unclear")), None)
         if target is None:
@@ -239,7 +372,8 @@ def apply_reply(docs, analysis, reply_doc_id, reply_text):
         new = dict(target)
         new.update({k: ans.get(k) for k in ("quote", "start", "end", "doc", "kind", "value", "text")})
         new.update({"label": ans["label"], "verified": True, "verification": ans["verification"], "source": "answer",
-                    "history": (target.get("history") or []) + [{"label": prev["label"], "quote": prev.get("quote")}]})
+                    "history": (target.get("history") or []) + [dict(_evidence(prev), event="answered")]})
+        new.pop("status", None)
         if ans["label"] == "unclear":
             for k in ("explanation", "why_it_matters", "question", "priority"):
                 new[k] = ans.get(k) or target.get(k)
@@ -267,6 +401,8 @@ def apply_reply(docs, analysis, reply_doc_id, reply_text):
             continue
         if ans["label"] != "confirmed" or ans["category"] not in answered_cats:
             continue
+        if _conflicting_item(ans, list(by_id.values())) is not None:
+            continue
         if any(c["quote"] == ans["quote"] and c["doc"] == ans["doc"] for c in changes):
             continue
         counters["c"] += 1
@@ -291,7 +427,7 @@ def apply_reply(docs, analysis, reply_doc_id, reply_text):
                           "category_label": taxonomy.label_for(a["category"]), "label": a["label"],
                           "reason": "This looks like the old value in a correction, so it was not applied."})
 
-    new_items = [by_id[i["id"]] if i["id"] in by_id else i for i in items] + [v for k, v in by_id.items() if k not in {i["id"] for i in items}]
+    new_items = [by_id.get(i["id"], i) for i in items if i["id"] not in removed] + [v for k, v in by_id.items() if k not in {i["id"] for i in items}]
     engine.decorate(new_items)
 
     # A reply may reveal the deliverable type, which can make more decisions applicable.
@@ -313,16 +449,17 @@ def apply_reply(docs, analysis, reply_doc_id, reply_text):
     new_items = [i for i in new_items if not (i["label"] == "missing" and i["category"] in resolved_cats)]
 
     for ch in changes:
-        it = next(i for i in new_items if i["id"] == ch["item_id"])
-        brief_remove.append(it["id"])
-        if it["label"] != "missing":
+        brief_remove.append(ch["item_id"])
+        it = next((i for i in new_items if i["id"] == ch["item_id"]), None)
+        if it is not None and it["label"] != "missing" and ch["new_label"] != "retracted":
             brief_add.append({"section": brief_mod.section_for(it), "item": brief_mod.brief_item(it)})
 
     new_items, report = verifier.verify_items(docs, new_items)
+    _check_history(docs, new_items)
     tensions = tension.verify_tensions(docs, tension.detect_tensions(docs, new_items))
     qs, deferred = questions_mod.build_questions(new_items, tensions)
     return {
-        "analysis": {**analysis, "items": new_items, "project_types": types, "tensions": tensions,
+        "analysis": {**analysis, "items": new_items, "project_types": types, "tensions": tensions, "retracted": retracted,
                      "questions": qs, "deferred_questions": deferred, "verification": report},
         "changes": changes, "unmatched": unmatched, "doc_id": reply_doc_id,
         "brief_ops": {"remove_item_ids": brief_remove, "add": brief_add},

@@ -15,7 +15,7 @@ cd /tmp && npm i jsdom && cd - && NODE_PATH=/tmp/node_modules python -m pytest t
 |---|---|
 | `tests/test_core.py` | Whitespace/offsets, sentences, contact masking round-trip, **date parsing**, **number parsing**, quantities, **budget extraction**, **vague-term recognition**, **Confirmed / Unclear / Missing classification**, applicability, **duplicate detection**, negation, taxonomy validation |
 | `tests/test_workflow_units.py` | **Exact-substring verification**, offsets, paraphrase/fabrication rejection, demotion-never-promotion, **tension detection** (evidence can’t be invented), **question prioritisation**, **brief generation**, **export formatting**, **answer-back updates** (only answered decisions change, forged items re-verified) |
-| `tests/test_answerback.py` | **Negative answers** (missing → confirmed, never a false positive), **corrections** (replace a Confirmed value, drop the old “not …” value, require a correction cue), **retractions** (reopen the decision, remove brief/checklist entry, ignore “don’t forget”), exact-quote integrity of every reply signal |
+| `tests/test_answerback.py` | **Negative answers** (missing → confirmed, never a false positive), **corrections** (replace a Confirmed value, drop the old “not …” value, require a correction cue), **retractions** (reopen the decision, remove brief/checklist entry, ignore “don’t forget”), exact-quote integrity of every reply signal; the spec examples (₹ budgets, “no existing system”, “no longer need the mobile application”), conflicts flagged for review, vague replies changing nothing, one-item retraction in a multi-item category, retraction records and history surviving later replies and the API round trip, forged history/records not trusted, retracted ids never reused |
 | `tests/test_api_ai.py` | API validation, CSRF/Origin/Content-Type, size limits, XSS-as-data, no body logging, rate limiter, CORS, optional AI (no key, hybrid, fabricated quote, unsupported claim, malformed output, transport failure, masking, delimiter injection), static HTML accessibility audit |
 | `tests/test_draft_recovery.py` + `tests/js/draft.test.mjs` | Consent off by default, opt-in writes, restore round-trip, discard/clear, corrupt and unavailable storage, quota errors, oversized drafts, stale/cross-tab overwrite protection, duplicate-data avoidance, markup defaults |
 | `tests/e2e/jsdom_draft.cjs` (via `tests/test_draft_recovery.py`) | Draft recovery through the real UI and live API: nothing stored without consent, save + refresh + restore of brief edits, discard, clear, corrupt draft, blocked storage, newer draft from another tab (offered, never overwritten), consent withdrawn in another tab, same-origin requests only |
@@ -47,9 +47,12 @@ cd /tmp && npm i jsdom && cd - && NODE_PATH=/tmp/node_modules python -m pytest t
 
 ## Results recorded for draft recovery (Feature 1 follow-up)
 
-- `python -m pytest` with jsdom and Playwright 1.63 + Chromium available: **186 passed, 2 failed** (the two pre-existing failures below).
-- `python -m pytest --ignore=tests/e2e` without jsdom: **181 passed, 1 skipped** (the jsdom journey skips cleanly).
-- `tests/e2e/test_workflow.py` in real Chromium: `test_draft_recovery_survives_reload` passes. Two older tests,
+- `python -m pytest` with jsdom and Playwright 1.63 + Chromium available: **216 passed, 2 failed** (the two pre-existing failures below).
+- `python -m pytest --ignore=tests/e2e` without jsdom: all pass, the jsdom journey skips cleanly.
+- `tests/e2e/test_workflow.py` in real Chromium: `test_draft_recovery_survives_reload` and
+  `test_answer_back_shows_retractions_corrections_and_review_flags` pass. `test_mobile_layout_stacks_panels` is **flaky on the
+  unchanged code too** (3 of 8 runs failed before this change): it measures the stacked panels without waiting for layout to
+  settle. Tracked with the other browser-test fixes. Two older tests,
   `test_full_journey` and `test_keyboard_and_basic_accessibility`, **fail on the unchanged code as well** (an
   `innerText` assertion that no longer matches the highlighted source, and one form control without an accessible
   name). They are tracked for the validation and accessibility features rather than weakened here.

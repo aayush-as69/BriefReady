@@ -301,3 +301,12 @@ h1, h2, h3, .brand-name { letter-spacing: -.025em; }
 .draft-warn { color: var(--amber) !important; font-weight: 600; }
 .draft-error { color: var(--red) !important; font-weight: 600; }
 @media (max-width: 720px) { .draft-recovery-card { align-items: flex-start; } }
+
+/* ---- answer-back states: corrected, retracted, needs review ---- */
+.badge-corrected { background: var(--blue-soft); color: var(--blue); border-color: #c7d7fe; }
+.badge-retracted { background: #f3f4f6; color: #4b5563; border-color: #d1d5db; }
+.badge-review { background: var(--amber-bg); color: var(--amber); border-color: var(--amber-line); }
+.retracted-quote { text-decoration: line-through; text-decoration-color: #9ca3af; }
+.item.review { border-left-color: #e09b17; }
+.item.retracted { border-left-color: #9ca3af; }
+.meta.history { padding: 0 14px 10px; }
