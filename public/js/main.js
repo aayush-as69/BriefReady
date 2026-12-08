@@ -4,7 +4,7 @@ import { $, h, icon, badge, fmt, toast } from "./dom.js";
 import { api } from "./api.js";
 import { state, resetSession, counts } from "./state.js";
 import {
-  applyDraft, browserStorage, buildSnapshot, clearDraft, isStale, newSessionId,
+  CONSENT_KEY, DRAFT_KEY, applyDraft, browserStorage, buildSnapshot, clearDraft, isStale, newSessionId,
   readConsent, readDraft, savedAtMs, setConsent, writeDraft,
 } from "./draft.js";
 import { renderSource, renderInspector, markSelected } from "./source.js";
@@ -98,6 +98,7 @@ function saveDraftNow() {
   if (result.reason === "conflict") {
     draftConflict = true;
     warnDraft("Another tab saved a newer draft, so this tab stopped saving to avoid overwriting it.");
+    showDraftRecovery(); // let the user restore the newer draft, or discard it to keep saving this tab
   } else if (result.reason === "quota" || result.reason === "too_large") {
     warnDraft("Could not save the draft: browser storage is full or the draft is too large. Your work is still in this tab; clear the saved draft or free some storage.");
   } else if (result.reason === "unavailable") {
@@ -149,10 +150,12 @@ function showDraftRecovery() {
   }
   pendingDraft = found;
   const older = state.analysis && isStale(found.draft, workTouchedAt, 1000);
-  title.textContent = "Recover your last draft?";
+  title.textContent = draftConflict ? "A newer draft was saved in another tab" : "Recover your last draft?";
   meta.textContent = `Last saved ${whenText(found.savedAtMs)}. Stored only in this browser, never on a BriefReady server.` +
     (older ? " This draft is older than the work open in this tab." : "") +
-    " Restoring replaces anything currently open in this tab.";
+    (draftConflict
+      ? " Restore it to continue from that version, or discard it to keep saving the work in this tab."
+      : " Restoring replaces anything currently open in this tab.");
   restore.hidden = false;
   discard.textContent = "Discard draft";
 }
@@ -195,6 +198,7 @@ function discardSavedDraft() {
   if (result.ok) {
     setDraftStatus("Saved draft discarded from this browser.");
     toast("Saved draft discarded");
+    scheduleDraftSave(); // work open in this tab (if any) is saved again
   } else {
     warnDraft("The browser did not allow the saved draft to be cleared.");
   }
@@ -249,6 +253,33 @@ function toggleDraftConsent(event) {
   syncDraftControls();
   if (result.ok) setDraftStatus("Off — nothing is saved. Your current work remains in this tab until you close it.");
   else warnDraft("Draft recovery is off for this tab, but the browser did not allow the saved draft to be deleted.");
+}
+
+// Keep this tab in step when another tab changes consent or clears the draft.
+function onStorageChange(event) {
+  if (event.storageArea && event.storageArea !== storage) return;
+  if (event.key === CONSENT_KEY || event.key === null) {
+    const consent = readConsent(storage);
+    if (consent.enabled === draftConsent) return;
+    draftConsent = consent.enabled;
+    clearTimeout(draftSaveTimer);
+    if (!draftConsent) {
+      lastDraftSavedAt = 0;
+      draftConflict = false;
+      hideDraftRecovery();
+      setDraftStatus("Draft recovery was turned off in another tab, so this tab stopped saving.", "warn");
+    } else {
+      setDraftStatus("Draft recovery was turned on in another tab. Your work is saved in this browser only.");
+      scheduleDraftSave();
+    }
+    syncDraftControls();
+  } else if (event.key === DRAFT_KEY && event.newValue === null && draftConsent) {
+    // The draft was cleared elsewhere: respect that and save again only after the next edit here.
+    clearTimeout(draftSaveTimer);
+    lastDraftSavedAt = 0;
+    draftConflict = false;
+    hideDraftRecovery();
+  }
 }
 
 function initDraftRecovery() {
@@ -453,6 +484,7 @@ async function boot() {
   $("#btn-draft-clear").addEventListener("click", clearSavedDraft);
   $("#btn-draft-restore").addEventListener("click", restoreSavedDraft);
   $("#btn-draft-discard").addEventListener("click", discardSavedDraft);
+  window.addEventListener("storage", onStorageChange);
   document.addEventListener("input", () => { workTouchedAt = Date.now(); scheduleDraftSave(); }, true);
   document.addEventListener("change", () => { workTouchedAt = Date.now(); scheduleDraftSave(); }, true);
   window.addEventListener("pagehide", flushDraftSave);

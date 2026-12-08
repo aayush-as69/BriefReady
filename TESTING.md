@@ -5,6 +5,8 @@ pip install -r requirements-dev.txt
 python -m pytest                    # everything that can run in this environment
 python -m pytest tests/e2e          # Playwright journey (skipped automatically if Chromium cannot launch)
 node --test tests/js/draft.test.mjs # local draft module unit tests (also run by pytest when Node is present)
+# draft recovery end-to-end in jsdom (also run by pytest when Node can require jsdom):
+cd /tmp && npm i jsdom && cd - && NODE_PATH=/tmp/node_modules python -m pytest tests/test_draft_recovery.py
 ```
 
 ## Suites
@@ -16,9 +18,10 @@ node --test tests/js/draft.test.mjs # local draft module unit tests (also run by
 | `tests/test_answerback.py` | **Negative answers** (missing → confirmed, never a false positive), **corrections** (replace a Confirmed value, drop the old “not …” value, require a correction cue), **retractions** (reopen the decision, remove brief/checklist entry, ignore “don’t forget”), exact-quote integrity of every reply signal |
 | `tests/test_api_ai.py` | API validation, CSRF/Origin/Content-Type, size limits, XSS-as-data, no body logging, rate limiter, CORS, optional AI (no key, hybrid, fabricated quote, unsupported claim, malformed output, transport failure, masking, delimiter injection), static HTML accessibility audit |
 | `tests/test_draft_recovery.py` + `tests/js/draft.test.mjs` | Consent off by default, opt-in writes, restore round-trip, discard/clear, corrupt and unavailable storage, quota errors, oversized drafts, stale/cross-tab overwrite protection, duplicate-data avoidance, markup defaults |
+| `tests/e2e/jsdom_draft.cjs` (via `tests/test_draft_recovery.py`) | Draft recovery through the real UI and live API: nothing stored without consent, save + refresh + restore of brief edits, discard, clear, corrupt draft, blocked storage, newer draft from another tab (offered, never overwritten), consent withdrawn in another tab, same-origin requests only |
 | `tests/test_golden_corpus.py` | **30-request golden corpus** (`tests/golden_corpus.json`) with per-request expectations plus invariants checked on every request |
 | `tests/e2e/test_workflow.py` | Real-browser journey: paste → analyse → verify → review → edit brief → questions → copy/export → client reply → change log; keyboard tab navigation; accessible names; mobile stacking |
-| `tests/e2e/jsdom_smoke.cjs` | The same journey against the real front-end code in jsdom (no browser needed) |
+| `tests/e2e/jsdom_smoke.cjs` | The same journey against the real front-end code in jsdom (no browser needed). **Currently out of date:** it still targets the old tab layout and does not bundle `enhance.js`, so it fails; `tests/e2e/jsdom_harness.cjs` holds the working bundler for new jsdom tests |
 
 ## Critical acceptance checks
 
@@ -41,6 +44,15 @@ node --test tests/js/draft.test.mjs # local draft module unit tests (also run by
 - `tests/e2e/jsdom_smoke.cjs` (same journey, real front-end modules, live Flask API): **all checks passed**
   (`cd /tmp && npm i jsdom`, start `python app.py`, then `NODE_PATH=/tmp/node_modules node tests/e2e/jsdom_smoke.cjs`).
 - Next.js host: `next typegen`, `tsc --noEmit` and `next build` pass; the preview health check passes.
+
+## Results recorded for draft recovery (Feature 1 follow-up)
+
+- `python -m pytest` with jsdom and Playwright 1.63 + Chromium available: **186 passed, 2 failed** (the two pre-existing failures below).
+- `python -m pytest --ignore=tests/e2e` without jsdom: **181 passed, 1 skipped** (the jsdom journey skips cleanly).
+- `tests/e2e/test_workflow.py` in real Chromium: `test_draft_recovery_survives_reload` passes. Two older tests,
+  `test_full_journey` and `test_keyboard_and_basic_accessibility`, **fail on the unchanged code as well** (an
+  `innerText` assertion that no longer matches the highlighted source, and one form control without an accessible
+  name). They are tracked for the validation and accessibility features rather than weakened here.
 
 ## Honest scope notes
 

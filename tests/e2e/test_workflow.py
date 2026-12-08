@@ -221,3 +221,24 @@ def test_new_analysis_resets_session(page):
     page.click("#new-analysis")
     expect(page.locator("#input-view")).to_be_visible()
     expect(page.locator("#request-text")).to_have_value("")
+
+
+def test_draft_recovery_survives_reload(page):
+    """Opt-in local draft: nothing stored by default; after consent a reload offers the draft and restores edits."""
+    analyse_sample(page)
+    assert page.evaluate("Object.keys(localStorage).filter(k => k.startsWith('briefready.draft')).length") == 0
+    page.check("#draft-consent")
+    edit = page.locator("#brief-body .b-item textarea").first
+    edit.fill("Edited in a real browser")
+    expect(page.locator("#draft-status")).to_contain_text("saved in this browser", timeout=5000)
+    page.wait_for_function("() => (localStorage.getItem('briefready.draft.v1') || '').includes('Edited in a real browser')")
+    page.reload()
+    expect(page.locator("#draft-recovery")).to_be_visible()
+    expect(page.locator("#workspace")).to_be_hidden()
+    page.click("#btn-draft-restore")
+    expect(page.locator("#workspace")).to_be_visible()
+    expect(page.locator("#request-text")).to_have_value(WEBSITE["text"])
+    assert "Edited in a real browser" in page.evaluate(
+        "[...document.querySelectorAll('#brief-body textarea')].map(t => t.value).join('|')")
+    page.uncheck("#draft-consent")  # dialog is auto-accepted by the fixture
+    assert page.evaluate("Object.keys(localStorage).filter(k => k.startsWith('briefready.draft')).length") == 0
