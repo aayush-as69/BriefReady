@@ -17,7 +17,7 @@ from urllib.parse import urlparse
 
 from . import MAX_BODY_BYTES, MAX_CHARS, __version__
 from . import ai as ai_mod
-from . import answerback, brief as brief_mod, files, service, taxonomy
+from . import answerback, brief as brief_mod, email_draft, files, service, taxonomy
 from .samples import SAMPLES
 
 SECURITY_HEADERS = {
@@ -197,6 +197,24 @@ def _reference_date(data):
     return value if isinstance(value, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", value) else None
 
 
+def _email(data):
+    raw = data.get("questions")
+    if not isinstance(raw, list) or len(raw) > 50:
+        raise ApiError(400, "'questions' must be a list of at most 50 questions.")
+    questions = []
+    for q in raw:
+        if not isinstance(q, dict) or not isinstance(q.get("text"), str):
+            raise ApiError(400, "Each question needs a 'text' string.")
+        questions.append({
+            "text": q["text"][:700],
+            "category": q.get("category") if isinstance(q.get("category"), str) else "",
+            "priority": q.get("priority") if q.get("priority") in ("critical", "high", "medium", "low") else "medium",
+            "answered": q.get("answered") is True,
+        })
+    opt = {k: (data.get(k)[:120] if isinstance(data.get(k), str) else None) for k in ("deliverable", "client_name", "sender_name")}
+    return email_draft.build_email(questions, **opt)
+
+
 def _extract_file(data):
     name = data.get("filename")
     payload = data.get("data")
@@ -283,7 +301,7 @@ def handle(method, path, headers=None, body=b"", remote_addr="unknown"):
                 return 200, {"samples": SAMPLES}, extra
             raise ApiError(404, "Not found.")
         if method == "POST":
-            if path not in ("/api/analyze", "/api/answer", "/api/export", "/api/extract-file"):
+            if path not in ("/api/analyze", "/api/answer", "/api/export", "/api/extract-file", "/api/email"):
                 raise ApiError(404, "Not found.")
             _check_origin(headers)
             if headers.get(CSRF_HEADER) != "1":
@@ -299,6 +317,8 @@ def handle(method, path, headers=None, body=b"", remote_addr="unknown"):
                 return 200, _answer(data), extra
             if path == "/api/extract-file":
                 return 200, _extract_file(data), extra
+            if path == "/api/email":
+                return 200, _email(data), extra
             return 200, _export(data), extra
         raise ApiError(405, "Method not allowed.")
     except ApiError as err:

@@ -44,6 +44,11 @@ summary” would quietly fill the gaps with guesses. BriefReady does the opposit
   May 20”) and retractions (“ignore the deadline I mentioned”) are recognised without rewriting unrelated decisions. Unanswered
   decisions stay unresolved, the original is preserved, and a session **change log** records previous/new classification,
   previous/new value, source quotation, and reason.
+- **Clarification email**: “Write clarification email” builds a client-friendly email from the open questions (or the ones
+  you ticked): a subject line, a short intro, questions grouped by topic (what you need, budget and timing, look and content,
+  technical details, how you’ll work together, things to double-check) and a closing. Answered and duplicate questions are
+  left out and each question keeps its wording. The subject and text are editable, then copied or opened as a draft in your
+  own mail app. Deterministic, no API key, and BriefReady never sends anything.
 - **Copy & export**: copy whole brief, copy any section, copy one/all questions, download Markdown or plain text (checklist
   state, “To be confirmed” fields and classification labels preserved).
 - **Optional local draft recovery**: off by default. When the user explicitly enables it, the request, analysis, brief edits,

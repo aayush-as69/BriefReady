@@ -299,3 +299,27 @@ def test_upload_reads_text_on_the_server_and_rejects_fakes(page, tmp_path):
     page.set_input_files("#file-input", str(fake))
     expect(page.locator("#input-error")).to_contain_text("PDF")
     expect(page.locator("#request-text")).to_have_value("I need a website for my bakery. Budget $500.")  # unchanged
+
+
+def test_clarification_email_is_editable_and_copied_not_sent(page):
+    analyse_sample(page)
+    page.click("#btn-email")
+    panel = page.locator("#email-panel")
+    expect(panel).to_be_visible()
+    expect(page.locator("#email-subject")).to_have_value("A few questions before we start on your website")
+    body = page.locator("#email-text").input_value()
+    assert "quick questions" in body and "\n1. " in body
+    page.fill("#email-text", body.replace("Hi,", "Hi Sara,"))
+    page.click("#btn-email-copy")
+    clip = page.evaluate("navigator.clipboard.readText()")
+    assert clip.startswith("Subject: A few questions") and "Hi Sara," in clip
+    # marking a question answered re-renders the list; the panel and the user's edits stay
+    n = int(page.locator("#email-panel .meta").first.inner_text().split(" ")[0])
+    page.locator(".q-item button:has-text('Mark answered')").first.click()
+    expect(page.locator("#email-text")).to_have_value(body.replace("Hi,", "Hi Sara,"))
+    expect(page.locator("#email-panel")).to_contain_text("questions changed")
+    # rebuilding asks before discarding edits, then leaves answered questions out
+    page.once("dialog", lambda d: d.accept())
+    page.click("#btn-email-regenerate")
+    expect(page.locator("#email-panel .meta").first).to_contain_text("%d open question" % (n - 1))
+    assert page.locator("#btn-email-mailto").get_attribute("href").startswith("mailto:?subject=")

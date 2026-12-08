@@ -312,3 +312,13 @@ h1, h2, h3, .brand-name { letter-spacing: -.025em; }
 .meta.history { padding: 0 14px 10px; }
 .item-main .meta.interp { display: block; margin-top: 4px; color: var(--muted, #5b6474); }
 .counter.over { color: var(--red); font-weight: 700; }
+
+/* ---- clarification email ---- */
+.email-panel { margin: 14px 0; padding: 16px 18px; display: grid; gap: 12px; border-left: 4px solid var(--blue); }
+.email-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.email-head h3 { font-size: 17px; }
+.email-names { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.email-field { display: grid; gap: 4px; }
+.email-body { min-height: 260px; font-family: inherit; line-height: 1.5; }
+.email-actions { margin-top: 0; flex-wrap: wrap; }
+@media (max-width: 640px) { .email-names { grid-template-columns: 1fr; } }

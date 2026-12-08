@@ -22,6 +22,7 @@ cd /tmp && npm i jsdom && cd - && NODE_PATH=/tmp/node_modules python -m pytest t
 | `tests/test_ambiguity.py` | Explicit vs relative dates, day/month-ambiguous formats, “next Friday”, durations, missing year, time zones, pinned reference date; budgets without currency, lakh ranges, fixed/estimate/maximum/range, shared range units; vague, approximate and en-dash range counts; reference date through the API and replies |
 | `tests/test_validation.py` | Uploads (UTF-8/UTF-16 BOM, invalid UTF-8, PDF/PNG/EXE/.doc/RTF, zip renamed to .txt, fake .docx, zip bomb, entity declarations, damaged docx, .eml plain/HTML with addresses dropped, path-like names, size/char/base64 limits, CSRF), malformed/missing JSON fields, invalid UTF-8 bodies, limit boundaries, oversized bodies, no stack traces, static path traversal, JSON 404/405, pathological inputs at the limit, no client content in logs |
 | `tests/test_jsdom_journeys.py` | Runs `tests/e2e/jsdom_smoke.cjs` and `jsdom_draft.cjs` against a live server when Node + jsdom are installed |
+| `tests/test_email.py` | Clarification email: subject, intro, grouping and numbering, every question’s wording kept, answered/empty/duplicate questions left out, no-questions follow-up, names cannot add lines, determinism, `/api/email` validation and CSRF |
 | `tests/test_golden_corpus.py` | **30-request golden corpus** (`tests/golden_corpus.json`) with per-request expectations plus invariants checked on every request |
 | `tests/e2e/test_workflow.py` | Real-browser journey: paste → analyse → verify → review → edit brief → questions → copy/export → client reply → change log; keyboard tab navigation; accessible names; mobile stacking |
 | `tests/e2e/jsdom_smoke.cjs` | The main journey against the real front-end code in jsdom (no browser needed): validation, over-limit input, double submit, tracing, tensions, brief edit/undo, export, reply, change log, XSS. Shares `jsdom_harness.cjs` with the draft journey |
@@ -47,6 +48,13 @@ cd /tmp && npm i jsdom && cd - && NODE_PATH=/tmp/node_modules python -m pytest t
 - `tests/e2e/jsdom_smoke.cjs` (same journey, real front-end modules, live Flask API): **all checks passed**
   (`cd /tmp && npm i jsdom`, start `python app.py`, then `NODE_PATH=/tmp/node_modules node tests/e2e/jsdom_smoke.cjs`).
 - Next.js host: `next typegen`, `tsc --noEmit` and `next build` pass; the preview health check passes.
+
+## Results recorded for the clarification email (Feature 5)
+
+- `python -m pytest` with jsdom and Playwright 1.63 + Chromium: **316 passed, 0 failed**.
+- `tests/e2e/test_workflow.py::test_clarification_email_is_editable_and_copied_not_sent` opens the panel in Chromium, edits
+  the text, copies it (clipboard checked), marks a question answered (the panel and its edits survive the re-render and a
+  notice says the questions changed), then rebuilds the email with one fewer question.
 
 ## Results recorded for input validation (Feature 4)
 

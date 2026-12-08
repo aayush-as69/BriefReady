@@ -185,12 +185,7 @@ function syncQuestions() {
     const tools = h("span", { class: "q-tools" },
       h("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: () => { const all = state.questions.filter((q) => !q.answered); const every = all.every((q) => picked.has(q.id)); all.forEach((q) => (every ? picked.delete(q.id) : picked.add(q.id))); syncQuestionChecks(); } }, "Select all"),
       h("button", { type: "button", class: "btn btn-secondary btn-sm", onclick: () => { const qs = chosen(); qs.length ? copyText(qs.map((q, i) => `${i + 1}. ${q.text.trim()}`).join("\n"), `${qs.length} question${qs.length > 1 ? "s" : ""} copied`) : toast("No open questions to copy", "error"); } }, "Copy selected"),
-      h("button", { type: "button", class: "btn btn-primary btn-sm", id: "btn-email", onclick: () => {
-        const qs = chosen(); if (!qs.length) return toast("No open questions for an email", "error");
-        const body = `Hi,\n\nThanks for your message. Before we start, a few quick questions so I can get the scope right:\n\n${qText(qs)}\n\nThanks!`;
-        copyText(body, "Email draft copied");
-        window.location.href = "mailto:?subject=" + encodeURIComponent("A few questions about your project") + "&body=" + encodeURIComponent(body);
-      } }, "Generate email"));
+      h("button", { type: "button", class: "btn btn-primary btn-sm", id: "btn-email", "aria-controls": "email-panel", onclick: () => openEmail() }, "Write clarification email"));
     tools.append(h("button", { type: "button", class: "btn btn-secondary btn-sm", id: "btn-download-q", onclick: () => {
       const qs = chosen(); if (!qs.length) return toast("No open questions to download", "error");
       const a = h("a", { href: URL.createObjectURL(new Blob([`Questions about your project\n\n${qText(qs)}\n`], { type: "text/plain" })), download: "client-questions.txt" }); document.body.append(a); a.click(); a.remove(); toast("Questions downloaded");
@@ -198,8 +193,86 @@ function syncQuestions() {
     bar.append(tools);
   }
   groupQuestions();
+  attachEmail();
 }
 function _g() { groupQuestions(); }
+
+// ---------------------------------------------------------------- clarification email
+// Built by the server's deterministic generator from the open (unanswered) questions. Nothing is sent:
+// the user edits the text here and copies it, or opens it as a draft in their own mail app.
+const email = { client: "", sender: "", subject: "", body: "", count: 0, open: false, stale: false, sig: "" };
+const emailSig = () => JSON.stringify(chosen().map((q) => [q.text, !!q.answered]));
+
+async function generateEmail() {
+  const qs = chosen();
+  const deliverable = (state.analysis.items.find((i) => i.category === "deliverables" && i.label === "confirmed") || {}).quote || "";
+  const res = await api("/api/email", {
+    questions: qs.map((q) => ({ text: q.text, category: q.category || "", priority: q.priority, answered: !!q.answered })),
+    deliverable, client_name: email.client, sender_name: email.sender,
+  });
+  Object.assign(email, { subject: res.subject, body: res.body, count: res.count, stale: false, sig: emailSig() });
+}
+
+async function openEmail() {
+  if (!chosen().length) return toast("There are no open questions to ask. Everything is answered.", "error");
+  try {
+    await generateEmail();
+    email.open = true;
+    renderEmail(true);
+  } catch (e) {
+    toast(e.message, "error");
+  }
+}
+
+// The questions list is rebuilt on every render; move the existing panel back in place without rebuilding it,
+// so typing, the cursor position and edits survive.
+// The panel element is kept here because a re-render can drop it from the document.
+let emailPanel = null;
+function attachEmail() {
+  const panel = emailPanel, anchor = $("#questions-body .toolbar");
+  if (panel && email.open && anchor && panel.previousElementSibling !== anchor) anchor.after(panel);
+  if (panel && email.open) paintEmailHint(panel);
+}
+function paintEmailHint(panel) {
+  const why = email.sig !== emailSig() ? "The questions changed since this email was built" : email.stale ? "Names changed" : "";
+  const hint = $("#email-hint", panel);
+  if (hint) { hint.hidden = !why; hint.textContent = why ? `${why}: choose “Rebuild from questions” to update it.` : ""; }
+}
+
+function renderEmail(focus) {
+  let panel = emailPanel;
+  if (!email.open) { if (panel) panel.hidden = true; return; }
+  const anchor = $("#questions-body .toolbar");
+  if (!anchor) return;
+  if (!panel) { panel = emailPanel = h("section", { id: "email-panel", class: "email-panel card", "aria-labelledby": "email-title" }); }
+  if (panel.previousElementSibling !== anchor) anchor.after(panel);
+  panel.hidden = false;
+  const field = (id, label, value, onInput, attrs = {}) => h("div", { class: "email-field" },
+    h("label", { for: id, class: "field-label" }, label),
+    Object.assign(h(attrs.multiline ? "textarea" : "input", { id, class: attrs.multiline ? "textarea email-body" : "input", rows: attrs.multiline ? "14" : null, autocomplete: "off", spellcheck: attrs.multiline ? "true" : "false" }), { value, oninput: (e) => onInput(e.target.value) }));
+  const regenerate = async () => {
+    if (email.edited && !window.confirm("Rebuild the email from the current questions? Your edits to the text will be replaced.")) return;
+    try { await generateEmail(); email.edited = false; renderEmail(); toast("Email rebuilt from the open questions"); } catch (e) { toast(e.message, "error"); }
+  };
+  panel.replaceChildren(
+    h("div", { class: "email-head" }, h("h3", { id: "email-title" }, "Clarification email"),
+      h("span", { class: "meta" }, `${email.count} open question${email.count === 1 ? "" : "s"} · nothing is sent from BriefReady`)),
+    h("div", { class: "email-names" },
+      field("email-client", "Client’s name (optional)", email.client, (v) => { email.client = v; email.stale = true; paintEmailHint(panel); }),
+      field("email-sender", "Your name (optional)", email.sender, (v) => { email.sender = v; email.stale = true; paintEmailHint(panel); })),
+    field("email-subject", "Subject", email.subject, (v) => { email.subject = v; email.edited = true; }),
+    field("email-text", "Email text (edit freely before copying)", email.body, (v) => { email.body = v; email.edited = true; }, { multiline: true }),
+    h("div", { class: "actions email-actions" },
+      h("button", { type: "button", class: "btn btn-primary btn-sm", id: "btn-email-copy", onclick: () => copyText(`Subject: ${email.subject}\n\n${email.body}`, "Email copied with subject") }, "Copy email"),
+      h("button", { type: "button", class: "btn btn-secondary btn-sm", id: "btn-email-copy-body", onclick: () => copyText(email.body, "Email text copied") }, "Copy text only"),
+      h("button", { type: "button", class: "btn btn-secondary btn-sm", id: "btn-email-regenerate", onclick: regenerate }, "Rebuild from questions"),
+      h("a", { class: "btn btn-ghost btn-sm", id: "btn-email-mailto", href: "mailto:?subject=" + encodeURIComponent(email.subject) + "&body=" + encodeURIComponent(email.body) }, "Open as draft in my mail app"),
+      h("button", { type: "button", class: "btn btn-ghost btn-sm", onclick: () => { email.open = false; renderEmail(); $("#btn-email")?.focus(); } }, "Close")),
+    h("p", { class: "hint", id: "email-hint", role: "status", hidden: true }));
+  paintEmailHint(panel);
+  $("#email-text", panel).addEventListener("input", () => { $("#btn-email-mailto", panel).href = "mailto:?subject=" + encodeURIComponent(email.subject) + "&body=" + encodeURIComponent(email.body); });
+  if (focus) $("#email-subject", panel).focus();
+}
 function syncQuestionChecks() { $$("#questions-body .q-item").forEach((li) => { const cb = $(".q-pick", li); if (cb) cb.checked = picked.has(li.dataset.qid); }); }
 function groupQuestions() {
   const ol = $("#questions-body ol.items"); if (!ol) return;
