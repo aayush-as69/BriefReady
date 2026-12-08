@@ -44,8 +44,13 @@ summary” would quietly fill the gaps with guesses. BriefReady does the opposit
   **change log** records previous/new classification, previous/new value, source quotation, and reason.
 - **Copy & export**: copy whole brief, copy any section, copy one/all questions, download Markdown or plain text (checklist
   state, “To be confirmed” fields and classification labels preserved).
+- **Optional local draft recovery**: off by default. When the user explicitly enables it, the request, analysis, brief edits,
+  checklist, questions and answer-back progress are saved in the browser’s local storage so a refresh or accidental tab close
+  can be recovered. The app shows when a draft exists, lets the user restore, discard or clear it, refuses stale/cross-tab
+  overwrites, and handles corrupt, blocked or full storage without losing the in-memory session.
 - **Optional hybrid mode** (Claude): see *AI and external-service disclosures*.
-- **Privacy**: no account, no database, no server-side storage, no request-body logging.
+- **Privacy**: no account, no database, no server-side storage, no request-body logging. Local storage is used only after
+  explicit consent and is never sent to a server; it is not encrypted.
 
 ## Screenshots
 
@@ -92,7 +97,7 @@ briefready/
   api.py                   Framework-neutral API (validation, CSRF, CORS, rate limits)
   bridge.py                stdin/stdout bridge used by the Node preview host
   samples.py               Sample requests and example client replies
-public/                    index.html, css/styles.css, js/*.js
+public/                    index.html, css/styles.css, js/*.js (draft.js = optional local recovery)
 tests/                     pytest suites, golden_corpus.json (30), e2e/ (Playwright + jsdom smoke test)
 src/app/api, src/lib       Plain-JS bridge routes for the preview host
 ```
@@ -150,7 +155,8 @@ Any Python host works; nothing else is needed (no database).
 
 No accounts, no database, no server-side storage, no request-body logging, contact details masked before any AI call, API key
 only on the server, length limits, strict input validation, text-only rendering (no `innerHTML`), strict CSP, CSRF defence
-(custom header + Origin check), CORS allow-list, rate limiting on the AI path, prompt-injection safeguards. See
+(custom header + Origin check), CORS allow-list, rate limiting on the AI path, prompt-injection safeguards. Local draft recovery
+is opt-in, stays in the browser’s `localStorage`, is never transmitted, and is deleted when consent is turned off. See
 [SECURITY.md](SECURITY.md).
 
 ## Known limitations
@@ -168,7 +174,9 @@ only on the server, length limits, strict input validation, text-only rendering 
 - Browser-level (Playwright) tests are included but could not be executed in the build sandbox (missing system libraries for
   Chromium); the same journey was verified there with a jsdom smoke test. Run `pytest tests/e2e` on a normal machine.
 - Rate limiting is in-memory per process.
-- Undo/redo covers brief, checklist and questions edits in the current tab session only; nothing persists across a reload.
+- Undo/redo covers brief, checklist and questions edits in the current tab session only. Draft recovery, when explicitly enabled,
+  persists the current working state in the browser; it is not encrypted and must not be relied on for confidential material on a
+  shared computer.
 
 ## Future roadmap
 

@@ -30,6 +30,20 @@
   </header>
 
   <main id="main" tabindex="-1">
+    <section id="draft-recovery" class="container draft-banner" aria-labelledby="draft-recovery-title" hidden>
+      <div class="card draft-recovery-card">
+        <div>
+          <p class="eyebrow">Saved in this browser</p>
+          <h2 id="draft-recovery-title">Recover your last draft?</h2>
+          <p id="draft-recovery-meta" class="hint"></p>
+        </div>
+        <div class="actions">
+          <button id="btn-draft-restore" class="btn btn-primary" type="button">Restore draft</button>
+          <button id="btn-draft-discard" class="btn btn-secondary" type="button">Discard draft</button>
+        </div>
+      </div>
+    </section>
+
     <!-- STEP 1: PASTE -->
     <section id="input-view" class="container" aria-labelledby="input-title">
       <div class="intro">
@@ -45,10 +59,21 @@
         <label for="request-text" class="field-label">Client request</label>
         <textarea id="request-text" class="textarea" rows="5" maxlength="5000" spellcheck="false" aria-describedby="char-count input-error input-hint" placeholder="Paste a WhatsApp message, email or brief here… For example: “I need a modern website for my bakery, quickly.”"></textarea>
         <div class="field-row">
-          <p id="input-hint" class="hint">Nothing you paste is stored on the server. Your analysis lives in this browser tab only.</p>
+          <p id="input-hint" class="hint">Nothing you paste is stored on the server. Your analysis lives in this browser tab only; draft recovery is off.</p>
           <p id="char-count" class="counter" aria-live="polite">0 / 5,000</p>
         </div>
         <p id="input-error" class="error" role="alert" hidden></p>
+        <div class="draft-box">
+          <div class="draft-box-head">
+            <label class="switch" for="draft-consent"><input type="checkbox" id="draft-consent"> Save my work in this browser</label>
+            <span class="privacy-pill">Local only</span>
+          </div>
+          <p id="draft-help" class="hint">Off by default. When on, the request, brief and answers are saved in this browser’s local storage so you can recover them after a refresh or accidental tab close. They are never sent to a BriefReady server. Local storage is not encrypted.</p>
+          <p id="draft-status" class="hint">Draft recovery is off.</p>
+          <div class="actions draft-actions">
+            <button id="btn-draft-clear" class="btn btn-ghost btn-sm" type="button">Clear saved draft</button>
+          </div>
+        </div>
         <div id="ai-option" class="ai-option" hidden>
           <label for="use-ai"><input type="checkbox" id="use-ai"> Also ask Claude for suggestions <span class="hint">(optional — contact details are masked first, and every suggestion must pass exact quote verification)</span></label>
         </div>
@@ -107,7 +132,7 @@
   </main>
 
   <footer class="footer">
-    <p>BriefReady works without an account, a database or an API key. Pasted text is never stored or logged. <span id="version"></span></p>
+    <p>BriefReady works without an account, a database or an API key. Pasted text is never sent to a BriefReady server. Local draft recovery stays off until you turn it on. <span id="version"></span></p>
   </footer>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </body>

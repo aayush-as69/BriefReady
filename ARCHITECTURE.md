@@ -73,9 +73,18 @@ validation, or failed verification). The mode and a note are returned with every
 ## Frontend
 
 Vanilla ES modules in `public/js`: `dom.js` (element builder — text nodes only, never HTML; icons; copy/download), `api.js`,
-`state.js` (in-memory session, undo/redo snapshots), `source.js` (segment-based highlighter + evidence inspector),
-`views.js` (analysis, tensions, questions), `brief.js` (brief, checklist, export), `reply.js` (answer-back, change log),
-`main.js` (boot, tabs, flow). Rendering is “rebuild the active panel”; text inputs update state without re-rendering.
+`state.js` (in-memory session, undo/redo snapshots), `draft.js` (opt-in browser-local draft storage), `source.js`
+(segment-based highlighter + evidence inspector), `views.js` (analysis, tensions, questions), `brief.js` (brief, checklist,
+export), `reply.js` (answer-back, change log), `main.js` (boot, tabs, flow). Rendering is “rebuild the active panel”; text
+inputs update state without re-rendering.
+
+## Local draft recovery
+
+The server remains stateless. `draft.js` stores a versioned snapshot in `localStorage` only after the user records consent
+(`briefready.draft.consent.v1`). The snapshot keeps each source document once and drops analysis fields that duplicate the brief.
+Writes are debounced, refused without consent, capped in size, and rejected when another tab has saved a newer draft; restore is
+always an explicit user action. Corrupt, blocked or quota-exceeded storage returns a status instead of throwing, and disabling
+consent deletes the stored draft. Nothing is sent over the network.
 
 ## Preview host (why a Next.js folder exists)
 

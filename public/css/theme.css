@@ -285,3 +285,19 @@ h1, h2, h3, .brand-name { letter-spacing: -.025em; }
   .switch { min-height: 44px; display: inline-flex; align-items: center; }
 }
 [data-bsec-root] { align-items: start; }
+
+/* ---- local draft recovery ---- */
+.draft-banner { padding-top: 28px; padding-bottom: 0; }
+.draft-recovery-card { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; padding: 18px 22px; border-left: 4px solid var(--blue); }
+.draft-recovery-card h2 { font-size: 19px; }
+.draft-recovery-card .eyebrow { margin-bottom: 4px; }
+.draft-recovery-card .actions { margin-top: 0; }
+.draft-recovery-card .hint { margin-top: 4px; max-width: 70ch; }
+.draft-box { margin-top: 16px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: #fbfcfe; display: grid; gap: 6px; }
+.draft-box-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.draft-box-head .privacy-pill { margin-left: 0; }
+.draft-box .hint { max-width: 78ch; }
+.draft-actions { margin-top: 2px; }
+.draft-warn { color: var(--amber) !important; font-weight: 600; }
+.draft-error { color: var(--red) !important; font-weight: 600; }
+@media (max-width: 720px) { .draft-recovery-card { align-items: flex-start; } }

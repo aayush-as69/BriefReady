@@ -19,13 +19,16 @@ export const state = {
   showAll: true,
   undo: [],
   redo: [],
+  // Local draft metadata. sessionId survives "New analysis"; savedAt is reset.
+  draftSessionId: "",
+  draftSavedAtMs: 0,
 };
 
 export function resetSession() {
   Object.assign(state, {
     text: "", analysis: null, brief: null, checklist: [], questions: [], deferred: [], replies: [], nextReply: 1,
     changelog: [], lastResult: null, selected: null, activeDoc: "request", activeTab: "analysis", filter: "all",
-    undo: [], redo: [],
+    undo: [], redo: [], draftSavedAtMs: 0,
   });
 }
 

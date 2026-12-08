@@ -4,6 +4,7 @@
 pip install -r requirements-dev.txt
 python -m pytest                    # everything that can run in this environment
 python -m pytest tests/e2e          # Playwright journey (skipped automatically if Chromium cannot launch)
+node --test tests/js/draft.test.mjs # local draft module unit tests (also run by pytest when Node is present)
 ```
 
 ## Suites
@@ -13,6 +14,7 @@ python -m pytest tests/e2e          # Playwright journey (skipped automatically 
 | `tests/test_core.py` | Whitespace/offsets, sentences, contact masking round-trip, **date parsing**, **number parsing**, quantities, **budget extraction**, **vague-term recognition**, **Confirmed / Unclear / Missing classification**, applicability, **duplicate detection**, negation, taxonomy validation |
 | `tests/test_workflow_units.py` | **Exact-substring verification**, offsets, paraphrase/fabrication rejection, demotion-never-promotion, **tension detection** (evidence can’t be invented), **question prioritisation**, **brief generation**, **export formatting**, **answer-back updates** (only answered decisions change, forged items re-verified) |
 | `tests/test_api_ai.py` | API validation, CSRF/Origin/Content-Type, size limits, XSS-as-data, no body logging, rate limiter, CORS, optional AI (no key, hybrid, fabricated quote, unsupported claim, malformed output, transport failure, masking, delimiter injection), static HTML accessibility audit |
+| `tests/test_draft_recovery.py` + `tests/js/draft.test.mjs` | Consent off by default, opt-in writes, restore round-trip, discard/clear, corrupt and unavailable storage, quota errors, oversized drafts, stale/cross-tab overwrite protection, duplicate-data avoidance, markup defaults |
 | `tests/test_golden_corpus.py` | **30-request golden corpus** (`tests/golden_corpus.json`) with per-request expectations plus invariants checked on every request |
 | `tests/e2e/test_workflow.py` | Real-browser journey: paste → analyse → verify → review → edit brief → questions → copy/export → client reply → change log; keyboard tab navigation; accessible names; mobile stacking |
 | `tests/e2e/jsdom_smoke.cjs` | The same journey against the real front-end code in jsdom (no browser needed) |

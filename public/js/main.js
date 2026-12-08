@@ -1,8 +1,12 @@
 import "./enhance.js";
 // BriefReady front end: boot, paste/analyse flow, tabs, and rendering orchestration.
-import { $, h, icon, badge, fmt } from "./dom.js";
+import { $, h, icon, badge, fmt, toast } from "./dom.js";
 import { api } from "./api.js";
 import { state, resetSession, counts } from "./state.js";
+import {
+  applyDraft, browserStorage, buildSnapshot, clearDraft, isStale, newSessionId,
+  readConsent, readDraft, savedAtMs, setConsent, writeDraft,
+} from "./draft.js";
 import { renderSource, renderInspector, markSelected } from "./source.js";
 import { renderAnalysis, renderTensions, renderQuestions } from "./views.js";
 import { renderBrief, renderChecklist } from "./brief.js";
@@ -20,6 +24,250 @@ const TABS = [
 
 const textarea = $("#request-text");
 const counter = $("#char-count");
+
+// ------------------------------------------------------ local draft recovery
+const storage = browserStorage();
+const DRAFT_SAVE_DELAY = 700;
+let draftConsent = false;
+let draftAvailable = false;
+let lastDraftSavedAt = 0;
+let draftSaveTimer = null;
+let draftConflict = false;
+let draftWarned = false;
+let pendingDraft = null;
+let workTouchedAt = 0;
+
+state.draftSessionId = newSessionId();
+
+const whenText = (ms) => {
+  if (!ms) return "just now";
+  try {
+    return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(ms));
+  } catch {
+    return new Date(ms).toLocaleString();
+  }
+};
+
+function setDraftStatus(message, kind) {
+  const el = $("#draft-status");
+  if (!el) return;
+  el.textContent = message;
+  el.className = "hint" + (kind ? " draft-" + kind : "");
+}
+
+function syncDraftControls() {
+  const box = $("#draft-consent");
+  if (!box) return;
+  box.checked = draftConsent;
+  box.disabled = !draftAvailable;
+  $("#btn-draft-clear").disabled = !draftAvailable;
+  $("#draft-help").textContent = draftAvailable
+    ? "Off by default. When on, the request, brief and answers are saved in this browser’s local storage so you can recover them after a refresh or accidental tab close. They are never sent to a BriefReady server. Local storage is not encrypted."
+    : "This browser is blocking local storage, so draft recovery cannot be used. Your work still stays in this tab until you close it.";
+  $("#input-hint").textContent = draftConsent
+    ? "Your draft is saved in this browser only. It is not sent to a server and is not encrypted — clear it at any time below."
+    : "Nothing you paste is stored on the server. Your analysis lives in this browser tab only; draft recovery is off.";
+}
+
+function scheduleDraftSave() {
+  if (!draftConsent || !draftAvailable || draftConflict) return;
+  clearTimeout(draftSaveTimer);
+  draftSaveTimer = setTimeout(saveDraftNow, DRAFT_SAVE_DELAY);
+}
+
+function warnDraft(message) {
+  setDraftStatus(message, "warn");
+  if (!draftWarned) {
+    draftWarned = true;
+    toast(message, "error");
+  }
+}
+
+function saveDraftNow() {
+  clearTimeout(draftSaveTimer);
+  if (!draftConsent || !draftAvailable || draftConflict) return;
+  if (!state.text.trim() && !state.analysis) return; // nothing worth recovering yet
+  const result = writeDraft(buildSnapshot(state), { storage, expectedSavedAtMs: lastDraftSavedAt });
+  if (result.ok) {
+    lastDraftSavedAt = result.savedAtMs;
+    state.draftSavedAtMs = result.savedAtMs;
+    draftWarned = false;
+    setDraftStatus(`On — saved in this browser at ${whenText(result.savedAtMs)}. Not encrypted; never sent to a server.`);
+    return;
+  }
+  if (result.reason === "conflict") {
+    draftConflict = true;
+    warnDraft("Another tab saved a newer draft, so this tab stopped saving to avoid overwriting it.");
+  } else if (result.reason === "quota" || result.reason === "too_large") {
+    warnDraft("Could not save the draft: browser storage is full or the draft is too large. Your work is still in this tab; clear the saved draft or free some storage.");
+  } else if (result.reason === "unavailable") {
+    draftAvailable = false;
+    syncDraftControls();
+    warnDraft("Browser storage became unavailable, so nothing is being saved.");
+  } else if (result.reason === "no_consent") {
+    draftConsent = false;
+    syncDraftControls();
+    setDraftStatus("Draft recovery was turned off in another tab, so this tab stopped saving.", "warn");
+  }
+}
+
+function flushDraftSave() {
+  if (draftConsent && draftAvailable && !draftConflict) saveDraftNow();
+}
+
+function hideDraftRecovery() {
+  const panel = $("#draft-recovery");
+  if (panel) panel.hidden = true;
+  pendingDraft = null;
+}
+
+function showDraftRecovery() {
+  if (!draftConsent || !draftAvailable) return;
+  const found = readDraft(storage);
+  if (found.status === "unavailable") {
+    draftAvailable = false;
+    syncDraftControls();
+    return;
+  }
+  if (found.status === "none") {
+    hideDraftRecovery();
+    return;
+  }
+  const panel = $("#draft-recovery");
+  const title = $("#draft-recovery-title");
+  const meta = $("#draft-recovery-meta");
+  const restore = $("#btn-draft-restore");
+  const discard = $("#btn-draft-discard");
+  panel.hidden = false;
+  if (found.status === "corrupt") {
+    pendingDraft = null;
+    title.textContent = "Saved draft could not be read";
+    meta.textContent = "The stored draft is unreadable or from an unsupported version. You can clear it; the work currently open in this tab is not affected.";
+    restore.hidden = true;
+    discard.textContent = "Clear unreadable draft";
+    return;
+  }
+  pendingDraft = found;
+  const older = state.analysis && isStale(found.draft, workTouchedAt, 1000);
+  title.textContent = "Recover your last draft?";
+  meta.textContent = `Last saved ${whenText(found.savedAtMs)}. Stored only in this browser, never on a BriefReady server.` +
+    (older ? " This draft is older than the work open in this tab." : "") +
+    " Restoring replaces anything currently open in this tab.";
+  restore.hidden = false;
+  discard.textContent = "Discard draft";
+}
+
+function restoreSavedDraft() {
+  if (!pendingDraft) return;
+  const draft = pendingDraft.draft;
+  const older = state.analysis && isStale(draft, workTouchedAt, 1000);
+  const question = older
+    ? "This saved draft is older than the work open in this tab. Restore it and replace the current work?"
+    : "Restore the saved draft? It replaces anything currently open in this tab.";
+  if (state.analysis && !window.confirm(question)) return;
+  if (!applyDraft(state, draft)) {
+    showDraftRecovery();
+    toast("That draft could not be restored because it is unreadable.", "error");
+    return;
+  }
+  lastDraftSavedAt = savedAtMs(draft);
+  state.draftSavedAtMs = lastDraftSavedAt;
+  draftConflict = false;
+  draftWarned = false;
+  pendingDraft = null;
+  hideDraftRecovery();
+  textarea.value = state.text;
+  updateCounter();
+  showError("");
+  if (state.analysis) showWorkspace();
+  else showInput();
+  setDraftStatus(`On — restored a draft saved ${whenText(lastDraftSavedAt)}. Not encrypted; never sent to a server.`);
+  toast("Draft restored from this browser");
+}
+
+function discardSavedDraft() {
+  const result = clearDraft(storage);
+  lastDraftSavedAt = 0;
+  state.draftSavedAtMs = 0;
+  draftConflict = false;
+  draftWarned = false;
+  hideDraftRecovery();
+  if (result.ok) {
+    setDraftStatus("Saved draft discarded from this browser.");
+    toast("Saved draft discarded");
+  } else {
+    warnDraft("The browser did not allow the saved draft to be cleared.");
+  }
+}
+
+function clearSavedDraft() {
+  const result = clearDraft(storage);
+  lastDraftSavedAt = 0;
+  state.draftSavedAtMs = 0;
+  draftConflict = false;
+  draftWarned = false;
+  hideDraftRecovery();
+  if (result.ok) {
+    setDraftStatus("Saved draft cleared from this browser. New edits will be saved again while recovery is on.");
+    toast("Saved draft cleared");
+  } else {
+    warnDraft("The browser did not allow the saved draft to be cleared.");
+  }
+}
+
+function toggleDraftConsent(event) {
+  const enable = event.target.checked;
+  if (enable) {
+    const result = setConsent(true, storage);
+    if (!result.ok) {
+      event.target.checked = false;
+      draftAvailable = false;
+      syncDraftControls();
+      warnDraft("Browser storage is unavailable, so draft recovery could not be enabled.");
+      return;
+    }
+    draftConsent = true;
+    workTouchedAt = Date.now();
+    syncDraftControls();
+    setDraftStatus("On — your work is saved in this browser only. Not encrypted; never sent to a server.");
+    scheduleDraftSave();
+    showDraftRecovery();
+    return;
+  }
+  if (!window.confirm("Turn off draft recovery and delete the saved draft from this browser?")) {
+    event.target.checked = true;
+    return;
+  }
+  clearTimeout(draftSaveTimer);
+  const result = setConsent(false, storage);
+  draftConsent = false;
+  lastDraftSavedAt = 0;
+  state.draftSavedAtMs = 0;
+  draftConflict = false;
+  pendingDraft = null;
+  hideDraftRecovery();
+  syncDraftControls();
+  if (result.ok) setDraftStatus("Off — nothing is saved. Your current work remains in this tab until you close it.");
+  else warnDraft("Draft recovery is off for this tab, but the browser did not allow the saved draft to be deleted.");
+}
+
+function initDraftRecovery() {
+  const consent = readConsent(storage);
+  draftAvailable = consent.available;
+  draftConsent = consent.enabled;
+  if (draftAvailable && draftConsent) {
+    const found = readDraft(storage);
+    if (found.status === "ok") lastDraftSavedAt = found.savedAtMs;
+    else if (found.status === "unavailable") draftAvailable = false;
+  }
+  syncDraftControls();
+  if (!draftAvailable) {
+    setDraftStatus("Browser storage is unavailable; draft recovery is off. Your work stays in this tab only.", "warn");
+  } else if (draftConsent) {
+    setDraftStatus("On — saved in this browser only. Not encrypted; never sent to a server.");
+    showDraftRecovery();
+  }
+}
 
 function updateCounter() {
   const len = textarea.value.length;
@@ -130,6 +378,7 @@ function renderAll(detail) {
   const focusSel = detail && (detail.focusSelector || detail.focusLast);
   const target = focusSel ? document.querySelector(focusSel) : activeId ? document.getElementById(activeId) : null;
   if (target) target.focus();
+  if (draftConsent) scheduleDraftSave();
 }
 
 window.addEventListener("br:render", (e) => renderAll(e.detail));
@@ -143,6 +392,7 @@ function startSession(text, result) {
   state.checklist = result.checklist;
   state.questions = result.questions.map((q) => ({ ...q }));
   state.deferred = result.deferred_questions || [];
+  workTouchedAt = Date.now();
   showWorkspace();
   $("#source-title").setAttribute("tabindex", "-1");
   $("#source-title").focus({ preventScroll: true });
@@ -182,16 +432,31 @@ async function analyse(event) {
 }
 
 function newAnalysis() {
-  if (state.analysis && !window.confirm("Start a new analysis? Your current brief, questions and change log will be cleared. (They are not stored anywhere else.)")) return;
+  if (state.analysis && !window.confirm("Start a new analysis? Your current brief, questions and change log will be cleared, and any saved local draft will be removed.")) return;
+  if (draftConsent) clearDraft(storage);
+  lastDraftSavedAt = 0;
+  draftConflict = false;
+  draftWarned = false;
+  hideDraftRecovery();
   resetSession();
   textarea.value = "";
   updateCounter();
   showError("");
   $("#sample-select").value = "";
   showInput();
+  if (draftConsent) setDraftStatus("On — nothing saved yet. Your next draft will be stored in this browser only.");
 }
 
 async function boot() {
+  initDraftRecovery();
+  $("#draft-consent").addEventListener("change", toggleDraftConsent);
+  $("#btn-draft-clear").addEventListener("click", clearSavedDraft);
+  $("#btn-draft-restore").addEventListener("click", restoreSavedDraft);
+  $("#btn-draft-discard").addEventListener("click", discardSavedDraft);
+  document.addEventListener("input", () => { workTouchedAt = Date.now(); scheduleDraftSave(); }, true);
+  document.addEventListener("change", () => { workTouchedAt = Date.now(); scheduleDraftSave(); }, true);
+  window.addEventListener("pagehide", flushDraftSave);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushDraftSave(); });
   textarea.addEventListener("input", () => { updateCounter(); showError(""); });
   $("#input-form").addEventListener("submit", analyse);
   $("#btn-clear").addEventListener("click", () => { textarea.value = ""; updateCounter(); showError(""); textarea.focus(); });
