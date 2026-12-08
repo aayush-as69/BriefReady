@@ -67,7 +67,7 @@ def test_vercel_builds_only_the_flask_app():
 def test_vercel_bundle_keeps_what_the_app_needs():
     kept = bundle_files()
     for needed in ("app.py", "requirements.txt", "briefready/api.py", "public/index.html", "public/landing.html",
-                   "public/js/main.js", "public/css/app.css"):
+                   "public/js/main.js", "public/css/app.css", "public/img/briefready-mark.png", "briefready/assets/mark-rgb.png"):
         assert needed in kept, needed
     assert not any(f.startswith(("src/", "tests/", "docs/")) for f in kept)  # Next.js preview (and its database client) left out
 

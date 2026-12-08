@@ -83,7 +83,10 @@ def test_docx_is_valid_word_xml_with_escaped_text_and_full_unicode():
     z = zipfile.ZipFile(io.BytesIO(raw))
     assert {"[Content_Types].xml", "_rels/.rels", "word/document.xml", "word/styles.xml"} <= set(z.namelist())
     for name in z.namelist():
-        ET.fromstring(z.read(name))  # every part is well-formed XML
+        if name.endswith((".xml", ".rels")):
+            ET.fromstring(z.read(name))  # every XML part is well-formed
+    assert "word/media/logo.png" in z.namelist() and z.read("word/media/logo.png")[:4] == b"\x89PNG"
+    assert "PAGE" in z.read("word/footer1.xml").decode()  # page numbers in the footer
     doc = z.read("word/document.xml").decode()
     assert "&lt;script&gt;" in doc and "<script>" not in doc and "\x07" not in doc
     # BriefReady's own upload reader opens it: the round trip keeps the rupee sign and every quote
@@ -111,3 +114,60 @@ def test_export_api_returns_binary_as_base64_and_explains_pdf_limits():
     r = c.post("/api/export", headers=H, json={"format": "pdf", "brief": rupee["brief"]})
     assert r.status_code == 422 and r.get_json()["code"] == "pdf_unsupported_text" and "₹" in r.get_json()["characters"]
     assert c.post("/api/export", json=dict(body, format="pdf")).status_code == 403
+
+
+def _payload(text=REQUEST):
+    a = service.analyze(text)
+    return {"brief": a["brief"], "checklist": a["checklist"], "questions": a["questions"], "documents": {"request": text},
+            "meta": {"title": "Bakery website", "date": "8 December 2026", "replies": 0, "open_questions": 4,
+                     "mode_label": "Rules-only mode", "verified_quotes": "9/9"}}
+
+
+def test_export_rechecks_quotes_against_the_source_and_never_passes_a_forged_quote_as_client_stated():
+    c = flask_app.app.test_client()
+    body = _payload()
+    first = next(it for sec in body["brief"]["sections"] for it in sec["items"] if it["label"] == "confirmed")
+    first["quote"] = "a forged promise"  # the browser could send anything
+    md = c.post("/api/export", headers=H, json=dict(body, format="md")).get_json()["content"]
+    assert "Awaiting confirmation" in md and "a forged promise" in md and UNVERIFIED in md
+    assert "Quotes re-checked for this export | %d of %d found" % (_quoted(body) - 1, _quoted(body)) in md
+    txt = c.post("/api/export", headers=H, json=dict(body, format="txt")).get_json()["content"]
+    assert "[AWAITING CONFIRMATION]" in txt
+
+
+def _quoted(body):
+    rows = [it for sec in body["brief"]["sections"] for it in sec["items"] if it.get("quote") and it["label"] != "user"]
+    return len(rows) + len([k for k in body["checklist"] if k.get("quote")])
+
+
+UNVERIFIED = brief_mod.UNVERIFIED_NOTE
+
+
+def test_export_without_documents_is_not_described_as_rechecked():
+    secs, checklist, questions, meta = _parts()
+    _, md = brief_mod.render_export(secs, checklist, questions, brief_mod.sanitize_meta(meta), "md")
+    assert "re-checked" not in md and "\u2753 Awaiting confirmation" not in md and "Awaiting confirmation: 0" in md
+
+
+def test_exports_carry_a_metadata_block_status_summary_and_grouped_questions(tmp_path):
+    c = flask_app.app.test_client()
+    body = _payload()
+    body["questions"] = [dict(q, group="budget" if i == 0 else "scope") for i, q in enumerate(body["questions"])]
+    md = c.post("/api/export", headers=H, json=dict(body, format="md")).get_json()["content"]
+    assert md.startswith("# Project Brief") and "| Project | Bakery website |" in md and "| Prepared | 8 December 2026 |" in md
+    assert "**Status.** Client wording:" in md and "### Budget" in md and "### Scope" in md
+    assert md.index("### Budget") < md.index("### Scope")
+    txt = c.post("/api/export", headers=H, json=dict(body, format="txt")).get_json()["content"]
+    assert "Project:" in txt and "Bakery website" in txt and "  BUDGET" in txt
+    raw = base64.b64decode(c.post("/api/export", headers=H, json=dict(body, format="pdf")).get_json()["content_base64"])
+    assert b"/Subtype /Image" in raw  # the logo is embedded
+    text = re.sub(r"\s+", " ", _pdf_text(raw, tmp_path))
+    assert "Status of the brief" in text and "Bakery website" in text and "Quotes re-checked for this export" in text
+    assert "Budget" in text and "Page 1 of" in text
+
+
+def test_meta_and_question_groups_are_whitelisted():
+    meta = brief_mod.sanitize_meta({"title": "x" * 500, "replies": "9", "open_questions": -1, "evil": "<b>"})
+    assert len(meta["title"]) == 120 and meta["replies"] is None and meta["open_questions"] is None and "evil" not in meta
+    qs = brief_mod.sanitize_questions([{"text": "a", "group": "../etc"}, {"text": "b", "group": "timeline"}])
+    assert [q["group"] for q in qs] == [None, "timeline"]

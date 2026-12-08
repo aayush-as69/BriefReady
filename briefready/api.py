@@ -270,6 +270,13 @@ def _answer(data):
     return answerback.apply_reply(docs, clean, doc_id, reply)
 
 
+def _export_documents(raw):
+    """The source texts sent with an export, used only to re-check quotations. Invalid entries are ignored."""
+    if not isinstance(raw, dict):
+        return {}
+    return {k: v for k, v in list(raw.items())[:60] if isinstance(k, str) and _DOC_RE.match(k) and isinstance(v, str) and len(v) <= MAX_CHARS}
+
+
 def _export(data):
     fmt = data.get("format")
     if fmt not in ("md", "txt", "pdf", "docx"):
@@ -278,12 +285,16 @@ def _export(data):
     if section is not None and section not in brief_mod.SECTION_TITLES:
         raise ApiError(400, "Unknown section.")
     sections = brief_mod.sanitize_brief(data.get("brief"))
-    meta_in = data.get("meta") if isinstance(data.get("meta"), dict) else {}
-    meta = {"mode_label": str(meta_in.get("mode_label", ""))[:120], "verified_quotes": str(meta_in.get("verified_quotes", ""))[:30]}
+    checklist = brief_mod.sanitize_checklist(data.get("checklist"))
+    questions = brief_mod.sanitize_questions(data.get("questions"))
+    meta = brief_mod.sanitize_meta(data.get("meta"))
+    checked, failed = brief_mod.reverify(sections, checklist, _export_documents(data.get("documents")))
+    if checked is not None:
+        meta["rechecked"] = (checked, failed)
     if fmt in ("pdf", "docx"):
         if section is not None:
             raise ApiError(400, "PDF and Word exports always contain the whole brief.")
-        args = (sections, brief_mod.sanitize_checklist(data.get("checklist")), brief_mod.sanitize_questions(data.get("questions")), meta)
+        args = (sections, checklist, questions, meta)
         if fmt == "docx":
             raw, mime = docx_export.render_docx(*args), "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         else:
@@ -294,9 +305,7 @@ def _export(data):
                                     "contains %s. Use Word (.docx), or your browser's Save as PDF, which keeps every character."
                                % " ".join(exc.chars), code="pdf_unsupported_text", characters=exc.chars)
         return {"filename": "briefready-brief.%s" % fmt, "content_base64": base64.b64encode(raw).decode("ascii"), "mime": mime}
-    filename, content = brief_mod.render_export(
-        sections, brief_mod.sanitize_checklist(data.get("checklist")), brief_mod.sanitize_questions(data.get("questions")),
-        meta, fmt, section)
+    filename, content = brief_mod.render_export(sections, checklist, questions, meta, fmt, section)
     return {"filename": filename, "content": content, "mime": "text/markdown" if fmt == "md" else "text/plain"}
 
 

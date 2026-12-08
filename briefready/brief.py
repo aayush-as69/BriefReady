@@ -36,6 +36,13 @@ _CATEGORY_SECTION = {
 LABEL_TAG_MD = {"confirmed": "\u2714 Client-stated", "unclear": "\u25d0 Unclear", "missing": "\u2716 Missing",
                 "user": "\u270e User-added", "tension": "\u26a0 Potential tension", "reply": "\u2714 Client-stated (reply)"}
 IMPORTANCE = {"must": "Must have", "should": "Should have", "could": "Could have"}
+QUESTION_GROUPS = [
+    ("critical", "Critical decisions"), ("scope", "Scope"), ("budget", "Budget"), ("timeline", "Timeline"),
+    ("deliverables", "Deliverables"), ("technical", "Technical requirements"), ("content", "Content and assets"),
+    ("acceptance", "Acceptance criteria"), ("responsibilities", "Responsibilities and dependencies"), ("yours", "Added by you"),
+]
+QUESTION_GROUP_TITLES = dict(QUESTION_GROUPS)
+UNVERIFIED_NOTE = "Quotation not found in the source text, so this is not treated as client-confirmed."
 LABEL_TAG_TXT = {"confirmed": "[CLIENT-STATED]", "unclear": "[UNCLEAR]", "missing": "[MISSING]", "user": "[USER-ADDED]",
                  "tension": "[POTENTIAL TENSION]", "reply": "[CLIENT-STATED, FROM REPLY]"}
 
@@ -142,13 +149,110 @@ def sanitize_checklist(checklist):
 
 def sanitize_questions(questions):
     out = []
-    for q in (questions or [])[:30]:
+    for q in (questions or [])[:60]:
         prio = q.get("priority") if q.get("priority") in taxonomy.PRIORITIES else "medium"
-        out.append({"text": _s(q.get("text"), 500), "priority": prio})
+        group = q.get("group") if q.get("group") in QUESTION_GROUP_TITLES else None
+        out.append({"text": _s(q.get("text"), 500), "priority": prio, "group": group})
+    return out
+
+
+def sanitize_meta(meta):
+    """Whitelist the descriptive fields an export may show on its title page."""
+    meta = meta if isinstance(meta, dict) else {}
+
+    def count(key):
+        v = meta.get(key)
+        return v if isinstance(v, int) and not isinstance(v, bool) and 0 <= v < 10000 else None
+    return {"mode_label": _s(meta.get("mode_label"), 120), "verified_quotes": _s(meta.get("verified_quotes"), 30),
+            "title": _s(meta.get("title"), 120).strip(), "date": _s(meta.get("date"), 40).strip(),
+            "replies": count("replies"), "open_questions": count("open_questions")}
+
+
+def reverify(brief_sections, checklist, documents):
+    """Check every client quotation against the source documents the browser sent.
+
+    The browser holds the brief, so an export must not take its word that a quotation is the
+    client's. An entry whose quotation is not found at its offsets keeps its text but is marked
+    ``unverified`` and is never shown as client-stated. Returns the number of entries checked and
+    the number that failed. Without documents nothing can be checked and the counts are ``None``.
+    """
+    if not documents:
+        return None, None
+    checked = failed = 0
+    rows = [it for sec in brief_sections for it in sec["items"] if it["label"] in ("confirmed", "reply", "unclear", "tension")]
+    rows += [it for it in checklist if it["source"] != "user"]
+    for it in rows:
+        if not it.get("quote"):
+            continue
+        checked += 1
+        src = documents.get(it.get("doc") or "request")
+        start, end = it.get("start"), it.get("end")
+        ok = isinstance(src, str) and start is not None and end is not None and 0 <= start <= end <= len(src) \
+            and src[start:end] == it["quote"]
+        if not ok:
+            it["unverified"] = True
+            failed += 1
+    return checked, failed
+
+
+def status_counts(brief_sections):
+    """Entries by status, as the brief editor shows them."""
+    c = {"client": 0, "edited": 0, "unresolved": 0, "awaiting": 0}
+    for sec in brief_sections:
+        for it in sec["items"]:
+            if it["label"] == "user" or it.get("unverified"):
+                c["awaiting"] += 1
+            elif it["label"] in ("unclear", "missing", "tension"):
+                c["unresolved"] += 1
+            elif it.get("edited"):
+                c["edited"] += 1
+            else:
+                c["client"] += 1
+    return c
+
+
+STATUS_ROWS = [("client", "Client wording", "Client-stated, quotation verified, unchanged"),
+               ("edited", "Edited by you", "Client-stated, then reworded by you"),
+               ("unresolved", "Unresolved", "Unclear, missing or in conflict"),
+               ("awaiting", "Awaiting confirmation", "Added by you, or quotation not verified")]
+
+
+def meta_rows(meta, brief_sections):
+    """Label/value pairs for the export's metadata block."""
+    rows = []
+    if meta.get("title"):
+        rows.append(("Project", meta["title"]))
+    if meta.get("date"):
+        rows.append(("Prepared", meta["date"]))
+    replies = meta.get("replies")
+    if replies is not None:
+        rows.append(("Source", "Original request" + (" + %d client repl%s" % (replies, "y" if replies == 1 else "ies") if replies else "")))
+    if meta.get("verified_quotes"):
+        rows.append(("Quotes verified in the app", meta["verified_quotes"]))
+    if meta.get("rechecked") is not None:
+        checked, failed = meta["rechecked"]
+        rows.append(("Quotes re-checked for this export", "%d of %d found in the source" % (checked - failed, checked)))
+    rows.append(("Analysis", meta.get("mode_label") or "Rules-only mode"))
+    if meta.get("open_questions") is not None:
+        rows.append(("Open questions", str(meta["open_questions"])))
+    return rows
+
+
+def grouped_questions(questions):
+    """``[(group title or None, [(n, question)])]`` keeping the order given; numbering runs across groups."""
+    out, n = [], 0
+    for q in questions:
+        n += 1
+        title = QUESTION_GROUP_TITLES.get(q.get("group")) if q.get("group") else None
+        if not out or out[-1][0] != title:
+            out.append((title, []))
+        out[-1][1].append((n, q))
     return out
 
 
 def _source_line(it, md):
+    if it.get("unverified") and it.get("quote"):
+        return "Wording sent as: \u201c%s\u201d. %s" % (it["quote"], UNVERIFIED_NOTE)
     if it.get("quote") and it["label"] != "user":
         loc = ""
         if it.get("start") is not None and it.get("end") is not None:
@@ -170,7 +274,8 @@ def _render_section(sec, md):
     for it in sec["items"]:
         edited = " (edited)" if it.get("edited") and it["label"] != "user" else ""
         imp = IMPORTANCE.get(it.get("importance"))
-        tag = tags[it["label"]] + (" \u00b7 %s" % imp if imp and md else "")
+        tag = tags[it["label"]] if not it.get("unverified") else ("\u2753 Awaiting confirmation" if md else "[AWAITING CONFIRMATION]")
+        tag += (" \u00b7 %s" % imp if imp and md else "")
         if imp and not md:
             tag += " [%s]" % imp.upper()
         lines.append(("- **%s** %s%s" % (tag, it["text"], edited)) if md else "  * %s %s%s" % (tag, it["text"], edited))
@@ -207,6 +312,18 @@ def render_export(brief_sections, checklist=(), questions=(), meta=None, fmt="md
     if vq:
         note += " Verified quotes: %s." % vq
     out.append(("_%s_" % note) if md else note)
+    out.append("")
+    rows = meta_rows(meta, brief_sections)
+    if md:
+        out += ["| | |", "|---|---|"] + ["| %s | %s |" % (k, v.replace("|", "\\|")) for k, v in rows]
+    else:
+        width = max(len(k) for k, _ in rows)
+        out += ["%s  %s" % ((k + ":").ljust(width + 1), v) for k, v in rows]
+    out.append("")
+    counts = status_counts(brief_sections)
+    summary = " \u00b7 ".join("%s: %d" % (title, counts[key]) for key, title, _ in STATUS_ROWS)
+    out.append(("**Status.** %s" % summary) if md else "Status. %s" % summary)
+    out.append("")
     legend = ("Legend: \u2714 Client-stated (verified quotation) \u00b7 \u25d0 Unclear \u00b7 \u2716 Missing \u00b7 \u270e User-added. "
               "Anything not stated by the client is marked \u201c%s\u201d." % TBC)
     out.append(("> %s" % legend) if md else legend)
@@ -232,7 +349,10 @@ def render_export(brief_sections, checklist=(), questions=(), meta=None, fmt="md
     out.append("")
     if questions:
         out.append("## Questions for the client" if md else "QUESTIONS FOR THE CLIENT")
-        for i, q in enumerate(questions, 1):
-            out.append("%d. [%s] %s" % (i, q["priority"].capitalize(), q["text"]))
+        for title, rows in grouped_questions(questions):
+            if title:
+                out.append(("### %s" % title) if md else "  %s" % title.upper())
+            for i, q in rows:
+                out.append("%d. [%s] %s" % (i, q["priority"].capitalize(), q["text"]))
         out.append("")
     return "briefready-brief.%s" % fmt, "\n".join(out).rstrip() + "\n"

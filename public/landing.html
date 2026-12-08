@@ -4,103 +4,124 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BriefReady — From vague message to honest brief</title>
-<meta name="description" content="Paste a client request. BriefReady separates what was said, what is vague and what is missing — every fact backed by an exact quotation.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f5eff'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="/css/styles.css">
-<link rel="stylesheet" href="/css/theme.css">
+<meta name="description" content="Paste a client request. BriefReady separates what was said, what is vague and what is missing, with an exact quotation behind every confirmed point.">
+<link rel="icon" type="image/png" href="/img/favicon.png">
+<link rel="preload" href="/fonts/newsreader-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/components.css">
 <link rel="stylesheet" href="/css/landing.css">
 </head>
-<body>
-<header class="topbar">
-  <a class="brand" href="/"><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8"/><path d="M9 16.5l4.5 4.5L23 11" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="brand-name">Brief<b>Ready</b></span></a>
-  <div class="topbar-actions"><span class="nav-note">Private by default</span><a class="btn btn-primary" href="/app">Open the tool</a></div>
+<body class="landing">
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="l-bar">
+  <a class="l-brand" href="/"><img src="/img/briefready-mark.png" alt="" width="28" height="29"><span>BriefReady</span></a>
+  <nav class="l-nav" aria-label="Page">
+    <a href="#demo">Try it</a>
+    <a href="#how">How it works</a>
+    <a href="#privacy">Privacy</a>
+  </nav>
+  <a class="btn btn-primary" href="/app">Open the workspace</a>
 </header>
 
-<main class="wrap">
-  <section class="hero">
-    <div>
-      <p class="eyebrow">Document intelligence for freelancers</p>
-      <h1>From vague message to <em>honest brief.</em></h1>
-      <p class="lead">Paste a client’s WhatsApp or email. BriefReady shows what was clearly said, what is vague, and what nobody decided — with an exact quotation behind every fact.</p>
-      <div class="cta"><a class="btn btn-primary btn-lg" href="#demo">Try it on your message</a><a class="btn btn-ghost" href="#how">See how it works</a></div>
-      <p class="fine">No account · nothing stored on the server · works without AI</p>
+<main id="main" class="l-main">
+  <section class="l-hero">
+    <div class="l-hero-copy">
+      <p class="eyebrow">For freelancers and small studios</p>
+      <h1>From a vague client message to a brief you can <em>stand behind.</em></h1>
+      <p class="l-lead">Paste the email or chat message exactly as you received it. BriefReady separates what the client clearly said, what is vague and what nobody decided. Every confirmed point carries the client’s own words, checked character by character.</p>
+      <div class="l-cta">
+        <a class="btn btn-primary btn-lg" href="/app">Start a brief</a>
+        <a class="btn btn-secondary btn-lg" href="#demo">Try a sample first</a>
+      </div>
+      <p class="hint">No account. Works without AI. The server does not store your text.</p>
     </div>
-    <div class="card demo" aria-label="Example analysis">
-      <p class="q">“I need a <mark>modern</mark> website for my bakery with a contact form. Budget is $2,000, <mark>ASAP</mark>.”</p>
-      <div class="row c"><b>Confirmed</b> “contact form” <small>quote verified</small></div>
-      <div class="row c"><b>Confirmed</b> “$2,000” <small>quote verified</small></div>
-      <div class="row u"><b>Unclear</b> “modern” <small>ask: which style?</small></div>
-      <div class="row u"><b>Unclear</b> “ASAP” <small>ask: which date?</small></div>
-      <div class="row m"><b>Missing</b> Number of pages <small>no quote, by design</small></div>
-    </div>
+    <figure class="l-specimen" aria-label="Example of an analysed message">
+      <blockquote class="l-msg">“I need a <mark class="hl-unclear">modern</mark> website for my bakery with a <mark class="hl-confirmed">contact form</mark>. Budget is <mark class="hl-confirmed">$2,000</mark>, <mark class="hl-unclear">ASAP</mark>.”</blockquote>
+      <ul class="l-rows">
+        <li><span class="badge badge-confirmed">Confirmed</span><span class="l-q">“contact form”</span><span class="meta">chars 45–57 · verified</span></li>
+        <li><span class="badge badge-confirmed">Confirmed</span><span class="l-q">“$2,000”</span><span class="meta">chars 69–75 · verified</span></li>
+        <li><span class="badge badge-unclear">Unclear</span><span class="l-q">“modern”</span><span class="meta">Ask which styles they like</span></li>
+        <li><span class="badge badge-unclear">Unclear</span><span class="l-q">“ASAP”</span><span class="meta">Ask for an actual date</span></li>
+        <li><span class="badge badge-missing">Missing</span><span class="l-q l-noquote">Number of pages</span><span class="meta">No quote, on purpose</span></li>
+      </ul>
+      <figcaption class="meta">Illustration. The live demo below runs the real engine.</figcaption>
+    </figure>
   </section>
 
-  <section class="band" id="demo">
-    <p class="eyebrow">Live demo · runs the real engine</p>
-    <h2>Try it on a real message</h2>
-    <p class="sub">Pick a sample or paste your own. Nothing is stored, and no AI is involved.</p>
-    <div class="card live">
-      <div class="live-in">
-        <div class="chips" role="group" aria-label="Sample messages">
+  <section class="l-section" id="demo" aria-labelledby="demo-title">
+    <div class="l-head">
+      <p class="eyebrow">Live demo</p>
+      <h2 id="demo-title">Try it on a real message</h2>
+      <p class="l-sub">Pick a sample or paste your own. This uses the same rules engine as the workspace, without AI.</p>
+    </div>
+    <div class="l-demo">
+      <div class="l-demo-in">
+        <div class="segmented" role="group" aria-label="Sample messages">
           <button type="button" class="chip" data-s="I need a modern website for my bakery with a contact form. Budget is $2,000, ASAP.">Bakery website</button>
           <button type="button" class="chip" data-s="We want a simple app with advanced AI features, user accounts, and payments. Must launch in 2 weeks. Budget around $500.">Simple app, big scope</button>
           <button type="button" class="chip" data-s="Design a logo for my coffee shop. Please make it one page only, but also include 6 pages of brand guidelines.">Contradictory logo brief</button>
         </div>
         <label for="demo-text" class="sr-only">Client message</label>
-        <textarea id="demo-text" class="textarea" rows="6" maxlength="5000" placeholder="Paste a client message…"></textarea>
-        <div class="cta"><button type="button" id="demo-run" class="btn btn-primary">Analyse this message</button><a class="btn btn-ghost" href="/app">Open the full tool</a></div>
-        <p class="fine" id="demo-err" role="alert" hidden></p>
+        <textarea id="demo-text" class="textarea textarea-doc" rows="6" maxlength="5000" placeholder="Paste a client message…"></textarea>
+        <div class="l-cta">
+          <button type="button" id="demo-run" class="btn btn-primary">Analyse this message</button>
+          <a class="btn btn-ghost" href="/app">Open the full workspace</a>
+        </div>
+        <p class="field-error" id="demo-err" role="alert" hidden></p>
       </div>
-      <div class="live-out" id="demo-out" aria-live="polite"><p class="empty">Results appear here: what was confirmed, what is vague, what is missing, and any conflicts.</p></div>
+      <div class="l-demo-out" id="demo-out" aria-live="polite"><p class="hint">Results appear here: what was confirmed, what is vague, what is missing, and any conflicts.</p></div>
     </div>
   </section>
 
-  <section class="band" id="how">
-    <h2>Four steps to a brief you can stand behind</h2>
-    <p class="sub">Every statement is traceable to the client’s own words, or it is labelled as an open question.</p>
-    <div class="grid4">
-      <div class="card tile"><div class="num">1</div><h3>Paste</h3><p>Drop in the message exactly as you received it, up to 5,000 characters.</p></div>
-      <div class="card tile"><div class="num">2</div><h3>Analyse</h3><p>A rules engine finds deliverables, dates, budgets and vague terms, then checks each quote.</p></div>
-      <div class="card tile"><div class="num">3</div><h3>Ask</h3><p>Get prioritised questions for everything unclear, missing or in tension.</p></div>
-      <div class="card tile"><div class="num">4</div><h3>Answer back</h3><p>Paste the reply. Only verified answers update the brief, with a full change log.</p></div>
+  <section class="l-section" id="how" aria-labelledby="how-title">
+    <div class="l-head">
+      <p class="eyebrow">How it works</p>
+      <h2 id="how-title">Four steps, each one traceable</h2>
+    </div>
+    <ol class="l-steps">
+      <li><span class="l-step-n">01</span><h3>Paste or upload</h3><p>A message, a .txt, .md, .eml or .docx file, up to 20,000 characters.</p></li>
+      <li><span class="l-step-n">02</span><h3>Read the analysis</h3><p>Deliverables, dates, budgets and vague words are found, and each quotation is checked against the original text.</p></li>
+      <li><span class="l-step-n">03</span><h3>Ask the right questions</h3><p>Open decisions become grouped, prioritised questions and a clarification email you can edit.</p></li>
+      <li><span class="l-step-n">04</span><h3>Review the reply</h3><p>Paste the client’s answer. You see each proposed change with its quotation before anything in the brief changes.</p></li>
+    </ol>
+  </section>
+
+  <section class="l-section" aria-labelledby="labels-title">
+    <div class="l-head">
+      <p class="eyebrow">The rules</p>
+      <h2 id="labels-title">Four labels. No guessing.</h2>
+    </div>
+    <dl class="l-labels">
+      <div><dt><span class="badge badge-confirmed">Confirmed</span></dt><dd>Explicit and specific, backed by an exact quotation with its character positions.</dd></div>
+      <div><dt><span class="badge badge-unclear">Unclear</span></dt><dd>Mentioned but undefined, such as “modern”, “soon” or “simple”. It stays unclear until the client says more.</dd></div>
+      <div><dt><span class="badge badge-missing">Missing</span></dt><dd>An important decision the message never mentions. It becomes a question, never an invented quote.</dd></div>
+      <div><dt><span class="badge badge-tension">Conflict</span></dt><dd>Two statements that cannot both hold, such as “one page” and “6 pages”, shown side by side.</dd></div>
+    </dl>
+  </section>
+
+  <section class="l-section" id="privacy" aria-labelledby="privacy-title">
+    <div class="l-head">
+      <p class="eyebrow">Privacy</p>
+      <h2 id="privacy-title">Your client’s message stays yours</h2>
+    </div>
+    <div class="l-facts">
+      <div><h3>Not stored on the server</h3><p>Text is analysed in memory and never written to disk. There is no account and no database.</p></div>
+      <div><h3>Drafts only if you ask</h3><p>Draft recovery is off by default. If you turn it on, the draft is kept in this browser’s storage, unencrypted, and you can clear it at any time.</p></div>
+      <div><h3>AI is optional</h3><p>Everything works with rules alone. If AI is enabled, any output whose quotation fails verification is rejected.</p></div>
+      <div><h3>No trackers</h3><p>No third-party scripts, fonts or analytics, and a strict content security policy on every page.</p></div>
     </div>
   </section>
 
-  <section class="band">
-    <h2>Three labels. No guessing.</h2>
-    <p class="sub">The tool never presents an assumption as a fact.</p>
-    <div class="grid3">
-      <div class="card tile"><span class="dot d-g"></span><h3>Confirmed</h3><p>Explicit, specific and checkable, backed by an exact quotation and character offsets.</p></div>
-      <div class="card tile"><span class="dot d-a"></span><h3>Unclear</h3><p>Mentioned but undefined — “modern”, “soon”, “simple” — with a question to ask.</p></div>
-      <div class="card tile"><span class="dot d-r"></span><h3>Missing</h3><p>An important decision the request never mentions. No invented quotes, ever.</p></div>
-    </div>
+  <section class="l-close">
+    <h2>Stop guessing what the client meant.</h2>
+    <a class="btn btn-primary btn-lg" href="/app">Open BriefReady</a>
   </section>
-
-  <section class="band">
-    <h2>Built for trust</h2>
-    <p class="sub">Contradictions such as “one page” versus “6 pages” are flagged with both quotes.</p>
-    <div class="grid3">
-      <div class="card tile"><h3>Tension detector</h3><p>Short deadline against big scope, or “simple” against “advanced”, surfaced with both phrases.</p></div>
-      <div class="card tile"><h3>Editable brief and checklist</h3><p>Edit, add, reorder and undo. Your own entries are labelled separately.</p></div>
-      <div class="card tile"><h3>Private by design</h3><p>No account or database. Your analysis lives in the browser tab.</p></div>
-    </div>
-  </section>
-
-  <section class="band" id="privacy">
-    <p class="eyebrow">Trust &amp; privacy</p>
-    <h2>Your client’s message stays yours</h2>
-    <p class="sub">Built so you never have to wonder where a message went or whether a quote is real.</p>
-    <div class="grid4">
-      <div class="card tile"><h3>Nothing stored</h3><p>No account, no database. Your analysis lives in the browser tab and disappears when you close it.</p></div>
-      <div class="card tile"><h3>Every quote verified</h3><p>A fact is only “Confirmed” if its exact words are found in the message, with character positions.</p></div>
-      <div class="card tile"><h3>Rules first, AI optional</h3><p>It works fully without AI. If you enable it, output that fails quote verification is rejected.</p></div>
-      <div class="card tile"><h3>No trackers</h3><p>No third-party scripts, fonts or analytics, and a strict content-security policy on every page.</p></div>
-    </div>
-  </section>
-
-  <div class="dark"><h2>Stop guessing what the client meant.</h2><p>Paste your next request and get a clear, honest brief in seconds.</p><a class="btn btn-primary" href="/app">Open BriefReady</a></div>
-  <footer><span>BriefReady · From vague message to honest brief.</span><span>Requests are not stored by the server.</span></footer>
 </main>
+<footer class="l-foot">
+  <span class="l-brand l-brand-sm"><img src="/img/briefready-mark.png" alt="" width="20" height="21"><span>BriefReady</span></span>
+  <span class="meta">Requests are not stored by the server.</span>
+</footer>
 <script src="/js/landing.js" defer></script>
 </body>
 </html>
