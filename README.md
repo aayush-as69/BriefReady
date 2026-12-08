@@ -120,7 +120,7 @@ For details, see [docs/privacy.md](docs/privacy.md) and [SECURITY.md](SECURITY.m
 | [Privacy and AI](docs/privacy.md) | What is sent where, and what is never stored |
 | [Limitations](docs/limitations.md) | Known limits, browser support and roadmap |
 | [Architecture](ARCHITECTURE.md) | Modules, data model and verifier rules |
-| [Deployment](DEPLOYMENT.md) | Running locally, Render, Heroku-style hosts, Docker, health checks and troubleshooting |
+| [Deployment](DEPLOYMENT.md) | Running locally, Render, Vercel, Heroku-style hosts, Docker, health checks and troubleshooting |
 | [Testing](TESTING.md) and [Evaluation](EVALUATION.md) | Test suites, recorded results and evaluation scores |
 | [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md) | Ground rules and the security model |
 

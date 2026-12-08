@@ -34,6 +34,20 @@ that a POST without the `X-BriefReady` header is refused.
 `render.yaml` is ready: create a Blueprint from the repository. It runs gunicorn, sets `TRUST_PROXY=1` and uses
 `/api/health` as the health check. `ANTHROPIC_API_KEY` is optional.
 
+### Vercel
+
+`vercel.json` deploys the Flask app as one Python function and sends every request, pages included, through it. That
+way `/` shows the landing page, `/app` shows the tool, and every response carries the same security headers as on other
+hosts. No database or `DATABASE_URL` is needed.
+
+1. Import the repository in Vercel. Leave the framework preset alone: the `builds` entry in `vercel.json` takes over,
+   so the unused Next.js preview files under `src/` are never built.
+2. Under **Settings → Environment Variables**, add `TRUST_PROXY=1`. Add `ANTHROPIC_API_KEY` only if you want the
+   optional AI suggestions.
+3. Deploy, then run `python -m briefready.doctor --url https://<your-project>.vercel.app`.
+
+Each function instance has its own rate-limit counters, which reset when the instance goes cold.
+
 ### Heroku-style platforms
 
 `Procfile` starts gunicorn on `$PORT`. Set `TRUST_PROXY=1`.

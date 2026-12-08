@@ -10,7 +10,7 @@ Start with the **user guide** if you use BriefReady. Start with **deployment** i
 
 ## Running BriefReady
 
-- [Deployment](../DEPLOYMENT.md): running locally or on a server, Render, Heroku-style hosts, optional Docker, health checks, the doctor and troubleshooting.
+- [Deployment](../DEPLOYMENT.md): running locally or on a server, Render, Vercel, Heroku-style hosts, optional Docker, health checks, the doctor and troubleshooting.
 - [Configuration](configuration.md): every environment variable and the built-in limits.
 - [Security](../SECURITY.md): the security model and its remaining risks.
 
