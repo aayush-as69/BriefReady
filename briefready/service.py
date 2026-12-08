@@ -1,7 +1,7 @@
 """Orchestration: preprocess -> analyse -> (optional AI) -> verify -> brief/questions."""
 from . import ai as ai_mod
 from . import brief as brief_mod
-from . import engine, questions as questions_mod, taxonomy, tension, verifier
+from . import engine, interpret, questions as questions_mod, taxonomy, tension, verifier
 from .preprocess import detect_contacts
 
 MODE_LABELS = {
@@ -33,9 +33,14 @@ def _overlaps_any(item, others):
     return any(item["start"] < o["end"] and o["start"] < item["end"] for o in others)
 
 
-def analyze(text, use_ai=False, ai_transport=None):
-    """Run the complete analysis for ``text`` and return a JSON-serialisable dict."""
-    rule_items, types, sentences = engine.extract_items(text, "request")
+def analyze(text, use_ai=False, ai_transport=None, reference_date=None):
+    """Run the complete analysis for ``text`` and return a JSON-serialisable dict.
+
+    ``reference_date`` is an ISO date string (normally the user's local date, sent by the
+    browser). Relative dates are explained against it; it never makes one Confirmed.
+    """
+    ref = interpret.parse_reference_date(reference_date)
+    rule_items, types, sentences = engine.extract_items(text, "request", ref)
     mode, note, warnings = "rules", "All results come from the deterministic rules engine. No AI was used.", []
     masked_for_ai = False
 
@@ -74,7 +79,7 @@ def analyze(text, use_ai=False, ai_transport=None):
     contacts = detect_contacts(text)
     return {
         "mode": mode, "mode_label": MODE_LABELS[mode], "mode_note": note,
-        "items": verified, "project_types": types, "tensions": tensions,
+        "items": verified, "project_types": types, "tensions": tensions, "reference_date": ref.isoformat(),
         "questions": qs, "deferred_questions": deferred, "verification": report, "warnings": warnings,
         "counts": summarize(verified), "request_length": len(text), "sentence_count": len(sentences),
         "privacy": {"emails_detected": sum(1 for c in contacts if c["kind"] == "email"),

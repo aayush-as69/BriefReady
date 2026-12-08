@@ -189,12 +189,18 @@ def _json_body(body):
     return data
 
 
+def _reference_date(data):
+    """The user's local date (ISO) for explaining relative dates; anything else falls back to today."""
+    value = data.get("reference_date")
+    return value if isinstance(value, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", value) else None
+
+
 def _analyze(data, client):
     text = _text(data, "text")
     use_ai = bool(data.get("use_ai"))
     if use_ai and not AI_LIMITER.allow(client):
         raise ApiError(429, "Too many AI requests. Please wait a minute and try again, or use rules-only mode.")
-    return service.analyze(text, use_ai=use_ai)
+    return service.analyze(text, use_ai=use_ai, reference_date=_reference_date(data))
 
 
 def _answer(data):
@@ -217,7 +223,8 @@ def _answer(data):
         raise ApiError(400, "'analysis' is required.")
     types = [t for t in analysis.get("project_types", []) if isinstance(t, str)][:10] if isinstance(analysis.get("project_types"), list) else []
     clean = {"items": _sanitize_items(analysis.get("items")), "project_types": types,
-             "retracted": _sanitize_retracted(analysis.get("retracted"))}
+             "retracted": _sanitize_retracted(analysis.get("retracted")),
+             "reference_date": _reference_date(analysis)}
     return answerback.apply_reply(docs, clean, doc_id, reply)
 
 

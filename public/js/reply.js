@@ -130,7 +130,7 @@ async function fetchAnswer(replyText) {
   const docId = "reply-" + state.nextReply;
   const res = await api("/api/answer", {
     documents, doc_id: docId, reply: replyText,
-    analysis: { items: state.analysis.items, project_types: state.analysis.project_types, retracted: state.analysis.retracted || [] },
+    analysis: { items: state.analysis.items, project_types: state.analysis.project_types, retracted: state.analysis.retracted || [], reference_date: state.analysis.reference_date },
   });
   return { res, docId };
 }

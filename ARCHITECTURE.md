@@ -106,6 +106,28 @@ Writes are debounced, refused without consent, capped in size, and rejected when
 always an explicit user action. Corrupt, blocked or quota-exceeded storage returns a status instead of throwing, and disabling
 consent deletes the stored draft. Nothing is sent over the network.
 
+## Dates, money and counts (`interpret.py`)
+
+`extract.py` finds the spans; `interpret.py` records what each one does and does not say, in the item's `value`:
+
+| Input | Result |
+|---|---|
+| `2027-01-15`, `15/01/2027` | Confirmed, `date_kind: explicit` |
+| `05/06/2027` | **Unclear**, `ambiguous_format`, both readings in the question |
+| `10 January` | Confirmed, `explicit_no_year`, `assumed` year and the reason |
+| `tomorrow`, `end of month`, `by Thursday` | Confirmed, `relative`, the computed date as a written `assumption` |
+| `next Friday` | **Unclear**, `relative`, both common readings |
+| `within two weeks` | Confirmed, `relative_duration`; the assumption says the start point is not stated |
+| a time without a zone (`at 5pm`) | **Unclear**; with a zone (`5pm EST`) the zone is recorded, never converted |
+| `Budget around 50k`, `between 1 and 2 lakhs` | **Unclear** (no currency; never assumed, even for lakh), `budget_type` estimate / range |
+| `$5,000`, `₹50,000 fixed`, `max 3000 dollars` | Confirmed with `currency` and `budget_type` stated / fixed / maximum |
+| `a few hundred users` | **Unclear**, `count_kind: vague`, `number: null` |
+| `10–15 users`, `about 500 users` | Confirmed as `range` / `approximate`; the hedge stays in the quotation |
+
+Relative dates are explained against `reference_date`: the user's local date sent by the browser (validated, within two years),
+or the server date if none is sent. It is returned with the analysis and reused for replies, and it only ever appears in
+explanations; it never makes a date Confirmed that would otherwise be Unclear.
+
 ## Preview host (why a Next.js folder exists)
 
 The platform that hosts the live preview only starts a Next.js server. To keep the product in Python as specified, the Next

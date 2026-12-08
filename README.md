@@ -167,6 +167,9 @@ is opt-in, stays in the browser’s `localStorage`, is never transmitted, and is
   Detection quality is measured only on a 30-request *synthetic* corpus — this is **not** a claim of real-world accuracy.
 - Answer-back matches ordinary replies to decisions **by taxonomy category**, one reply item per open decision. A colour in a reply can,
   for example, resolve an open “design” question even though it does not define a tone word. Always review the change log.
+- Dates, money and counts are read conservatively (see ARCHITECTURE.md, `interpret.py`): ambiguous day/month formats, “next
+  Friday”, times without a time zone, budgets without a currency and vague counts (“a few hundred users”) become Unclear with a
+  question. Relative dates are explained against your browser's local date; month and weekday words are English only.
 - Negative answers (“no budget limit”, “no deadline”) are applied only when the phrase names the decision area explicitly.
   Ambiguous forms such as a bare “no preference” are listed as unmatched rather than guessed.
 - Corrections (“actually, the deadline is May 20”) replace a statement that was already Confirmed only when a correction cue

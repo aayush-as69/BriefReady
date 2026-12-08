@@ -446,7 +446,10 @@ async function analyse(event) {
   button.prepend(h("span", { class: "spinner", "aria-hidden": "true" }));
   try {
     const useAi = Boolean($("#use-ai").checked) && !$("#ai-option").hidden;
-    const result = await api("/api/analyze", { text, use_ai: useAi });
+    const now = new Date();
+    // The user's local date: relative dates ("tomorrow", "next Friday") are explained against it, never guessed.
+    const referenceDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    const result = await api("/api/analyze", { text, use_ai: useAi, reference_date: referenceDate });
     if (state.analysis) {
       const ok = true; // re-analysis replaces the session; the previous brief edits are discarded by design
       if (!ok) return;

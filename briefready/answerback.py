@@ -10,7 +10,7 @@ import datetime
 import re
 
 from . import brief as brief_mod
-from . import engine, extract as extract_mod, questions as questions_mod, taxonomy, tension, verifier
+from . import engine, extract as extract_mod, interpret, questions as questions_mod, taxonomy, tension, verifier
 from .preprocess import sentence_at, split_sentences
 
 _WORD = re.compile(r"[a-z0-9][a-z0-9'.-]*", re.I)
@@ -195,7 +195,8 @@ def apply_reply(docs, analysis, reply_doc_id, reply_text):
     retracted = _check_retracted(docs, analysis.get("retracted"))
     types = list(analysis.get("project_types", []))
 
-    reply_items, _t, _s = engine.extract_items(reply_text, reply_doc_id)
+    ref = interpret.parse_reference_date(analysis.get("reference_date"))
+    reply_items, _t, _s = engine.extract_items(reply_text, reply_doc_id, ref)
     signals, signal_report = verifier.verify_items(
         {reply_doc_id: reply_text}, engine.extract_reply_signals(reply_text, reply_doc_id))
     retractions = [r for r in signals if r.get("verified") is True and r["kind"] == "retraction"]
@@ -460,6 +461,7 @@ def apply_reply(docs, analysis, reply_doc_id, reply_text):
     qs, deferred = questions_mod.build_questions(new_items, tensions)
     return {
         "analysis": {**analysis, "items": new_items, "project_types": types, "tensions": tensions, "retracted": retracted,
+                     "reference_date": ref.isoformat(),
                      "questions": qs, "deferred_questions": deferred, "verification": report},
         "changes": changes, "unmatched": unmatched, "doc_id": reply_doc_id,
         "brief_ops": {"remove_item_ids": brief_remove, "add": brief_add},

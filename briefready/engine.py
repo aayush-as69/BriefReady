@@ -7,7 +7,7 @@ text: if a phrase cannot be quoted, it is not reported as Confirmed.
 """
 import re
 
-from . import extract, lexicon, taxonomy
+from . import extract, interpret, lexicon, taxonomy
 from .preprocess import clause_end, detect_contacts, sentence_at, split_sentences
 
 _WRAP = r"(?<![\w-])(?:%s)(?![\w-])"
@@ -185,8 +185,14 @@ def _quality_category(clause):
 
 
 # --------------------------------------------------------------- extraction
-def extract_items(text, doc="request"):
-    """Return ``(items, project_types, sentences)`` for Confirmed and Unclear items."""
+def extract_items(text, doc="request", reference_date=None):
+    """Return ``(items, project_types, sentences)`` for Confirmed and Unclear items.
+
+    ``reference_date`` (a ``datetime.date``) is the "today" that relative dates are
+    explained against; it defaults to the current date and is never used to
+    turn a relative date into a Confirmed one.
+    """
+    ref = reference_date or interpret.parse_reference_date(None)
     sentences = split_sentences(text)
     c = _Collector(text, doc)
 
@@ -198,16 +204,30 @@ def extract_items(text, doc="request"):
         c.add("confirmed", "deliverables", "deliverable", d["start"], d["end"], project_type=d["type"])
 
     for q in extract.find_quantities(text):
-        c.add("confirmed", q["category"], "quantity", q["start"], q["end"], value={"number": q["value"], "unit": q["unit"]})
+        r = interpret.interpret_quantity(q, text)
+        value = {"number": q["value"], "unit": q["unit"], **r["interpretation"]}
+        extra = {k: r[k] for k in ("explanation", "why_it_matters", "question", "priority") if k in r}
+        if "why" in r:
+            extra["why_it_matters"] = r["why"]
+        c.add(r["label"], q["category"], "quantity", r.get("start", q["start"]), q["end"], value=value, **extra)
 
     for d in extract.find_dates(text):
-        c.add("confirmed", "deadline_milestones", "timeline", d["start"], d["end"],
-              value={"type": d["type"], "normalized": d["value"], "is_deadline": d["is_deadline"]})
+        r = interpret.interpret_date(d, text, ref)
+        value = {"type": d["type"], "normalized": d["value"], "is_deadline": d["is_deadline"], **r["interpretation"]}
+        extra = {"explanation": r["explanation"], "question": r["question"], "priority": r["priority"],
+                 "why_it_matters": r["why"]} if r["label"] == "unclear" else {}
+        c.add(r["label"], "deadline_milestones", "timeline", d["start"], r.get("time_end", d["end"]), value=value, **extra)
 
     for b in extract.find_budget(text, sentences):
         if b["context"]:
-            c.add("confirmed", "budget", "budget", b["start"], b["end"],
-                  value={"min": b["min"], "max": b["max"], "currency": b["currency"]}, must_contain=[re.sub(r"[^\d]", "", str(b["min"]))[:1] or "0"])
+            sent = sentence_at(sentences, b["start"])
+            r = interpret.interpret_budget(b, text, sent["text"] if sent else "")
+            start = interpret.widen_with_qualifier(text, b["start"])
+            value = {"min": b["min"], "max": b["max"], "currency": b["currency"], **r["interpretation"]}
+            extra = {"explanation": r["explanation"], "question": r["question"], "priority": r["priority"],
+                     "why_it_matters": r["why"]} if r["label"] == "unclear" else {}
+            c.add(r["label"], "budget", "budget", start, b["end"], value=value,
+                  must_contain=[re.sub(r"[^\d]", "", str(b["min"]))[:1] or "0"], **extra)
         else:
             c.add("unclear", "budget", "amount", b["start"], b["end"], priority="high",
                   explanation="An amount (\u201c%s\u201d) is mentioned, but not what it refers to - total budget, price per item or something else." % b["quote"],

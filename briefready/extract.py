@@ -164,7 +164,7 @@ QUANTITY_UNITS = {
     "features": "features", "options": "features", "functions": "features",
 }
 _QTY_RE = re.compile(
-    r"(?<![\w.$\u20ac\u00a3\u20b9-])(?P<num>%s|unlimited)(?:\s*(?:-|to)\s*(?:%s))?\s+(?:(?!(?:days?|weeks?|months?|hours?|the|a|an|to|of|and|for|in|by|with|on|at|is|are|will|per|usd|eur|gbp|inr|dollars?|euros?|pounds?|rupees?|bucks|each)\b)[\w'-]+\s+){0,2}?(?P<unit>%s)(?![\w-])"
+    r"(?<![\w.$\u20ac\u00a3\u20b9\u2013\u2014-])(?P<num>%s|unlimited)(?:\s*(?:-|\u2013|\u2014|to)\s*(?P<num2>%s))?\s+(?:(?!(?:days?|weeks?|months?|hours?|the|a|an|to|of|and|for|in|by|with|on|at|is|are|will|per|usd|eur|gbp|inr|dollars?|euros?|pounds?|rupees?|bucks|each)\b)[\w'-]+\s+){0,2}?(?P<unit>%s)(?![\w-])"
     % (NUM_TOKEN, NUM_TOKEN, "|".join(sorted(QUANTITY_UNITS, key=len, reverse=True))), re.I)
 
 
@@ -177,34 +177,48 @@ def find_quantities(text):
         if value is None:
             continue
         unit = m.group("unit").lower()
+        high = parse_number(m.group("num2")) if m.group("num2") else None
         out.append({"quote": text[m.start():m.end()], "start": m.start(), "end": m.end(),
-                    "value": value, "unit": unit, "category": QUANTITY_UNITS[unit]})
+                    "value": value, "max": high, "unit": unit, "category": QUANTITY_UNITS[unit]})
     return out
 
 
 # --------------------------------------------------------------- budget
 _CUR = r"(?:USD|US\$|AUD|CAD|EUR|GBP|INR|PKR|AED|NGN|Rs\.?|\$|\u20ac|\u00a3|\u20b9)"
-_AMT = r"\d[\d,]*(?:\.\d+)?\s?(?:k|K|m|M|lakhs?|thousand|million)?(?![\w])"
+_AMT = r"\d[\d,]*(?:\.\d+)?\s?(?:k|K|m|M|lakhs?|crores?|thousand|million)?(?![\w])"
+_INDIAN_UNIT = r"(?:lakhs?|lacs?|crores?)"
 _BUDGET_PATTERNS = [
     re.compile(r"(?<![\w])%s\s?%s(?:\s?(?:-|\u2013|to)\s?%s?%s)?" % (_CUR, _AMT, _CUR, _AMT), re.I),
     re.compile(r"(?<![\w$])%s(?:\s?(?:-|\u2013|to)\s?%s)?\s?(?:USD|dollars?|euros?|pounds?|rupees?|INR|EUR|GBP|bucks)(?![\w])" % (_AMT, _AMT), re.I),
     re.compile(r"(?<![\w])budget\s*(?:is|of|:|around|about|approximately|up to|under|max(?:imum)?|limit(?: is)?)?\s*(?:of\s+)?\d[\d,]*(?:\.\d+)?\s?[kKmM]?(?![\w])", re.I),
+    # "1-2 lakhs", "5 crore", "between 1 and 2 lakhs": units that only ever mean money.
+    re.compile(r"(?<![\w$])(?:between\s+)?\d[\d,]*(?:\.\d+)?(?:\s?(?:-|\u2013|to|and)\s?\d[\d,]*(?:\.\d+)?)?\s?%s(?![\w])" % _INDIAN_UNIT, re.I),
+    # "between $1,000 and $2,000" / "between 1k and 2k" (kept only with budget context, see find_budget)
+    re.compile(r"(?<![\w])between\s+%s?\s?\d[\d,]*(?:\.\d+)?\s?[kKmM]?\s+and\s+%s?\s?\d[\d,]*(?:\.\d+)?\s?[kKmM]?(?![\w])" % (_CUR, _CUR), re.I),
 ]
+_NEEDS_CONTEXT = len(_BUDGET_PATTERNS) - 1  # index of the bare "between X and Y" pattern
 _BUDGET_CONTEXT = re.compile(r"\b(?:budget|pay|paying|price|cost|spend|afford|fee|rate|charge|quote|under|up to|upto|max|maximum|around|approximately|total|fixed|flat|worth)\b", re.I)
 _CODES = {"$": "USD", "usd": "USD", "us$": "USD", "\u20ac": "EUR", "eur": "EUR", "euro": "EUR", "euros": "EUR", "\u00a3": "GBP", "gbp": "GBP",
           "pound": "GBP", "pounds": "GBP", "\u20b9": "INR", "inr": "INR", "rs": "INR", "rs.": "INR", "rupee": "INR", "rupees": "INR",
           "aud": "AUD", "cad": "CAD", "pkr": "PKR", "aed": "AED", "ngn": "NGN", "dollar": "USD", "dollars": "USD", "bucks": "USD"}
-_MULT = {"k": 1e3, "thousand": 1e3, "m": 1e6, "million": 1e6, "lakh": 1e5, "lakhs": 1e5}
+_MULT = {"k": 1e3, "thousand": 1e3, "m": 1e6, "million": 1e6, "lakh": 1e5, "lakhs": 1e5, "lac": 1e5, "lacs": 1e5,
+         "crore": 1e7, "crores": 1e7}
 
 
 def _amounts(quote):
-    vals = []
-    for m in re.finditer(r"(\d[\d,]*(?:\.\d+)?)\s?(k|m|lakhs?|thousand|million)?(?![a-z])", quote, re.I):
+    raw = []
+    for m in re.finditer(r"(\d[\d,]*(?:\.\d+)?)\s?(k|m|lakhs?|lacs?|crores?|thousand|million)?(?![a-z])", quote, re.I):
         try:
             v = float(m.group(1).replace(",", ""))
         except ValueError:
             continue
-        v *= _MULT.get((m.group(2) or "").lower(), 1)
+        raw.append([v, _MULT.get((m.group(2) or "").lower())])
+    # "1 and 2 lakhs" / "2-3k": a unit written once applies to the whole range.
+    if len(raw) == 2 and raw[1][1] and not raw[0][1] and raw[0][0] <= raw[1][0]:
+        raw[0][1] = raw[1][1]
+    vals = []
+    for v, mult in raw:
+        v *= mult or 1
         vals.append(int(v) if v == int(v) else v)
     return vals
 
@@ -367,8 +381,12 @@ def find_budget(text, sentences=None):
     from .preprocess import split_sentences, sentence_at
     sentences = sentences if sentences is not None else split_sentences(text)
     found = []
-    for rx in _BUDGET_PATTERNS:
+    for idx, rx in enumerate(_BUDGET_PATTERNS):
         for m in rx.finditer(text):
+            if idx == _NEEDS_CONTEXT:
+                sent = sentence_at(sentences, m.start())
+                if not (sent and _BUDGET_CONTEXT.search(sent["text"])):
+                    continue
             found.append((m.start(), m.end()))
     found.sort()
     merged = []

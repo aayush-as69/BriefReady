@@ -13,6 +13,29 @@ function quoteLine(it) {
   return h("span", { class: "quote" }, "“" + it.quote + "”");
 }
 
+const BUDGET_TYPES = { fixed: "fixed amount", estimate: "estimate", maximum: "upper limit", minimum: "minimum", range: "range", stated: "amount stated (fixed or estimate not said)" };
+
+// How BriefReady read a date, amount or count, including any assumption it had to make.
+export function interpretationNote(it) {
+  const v = it.value || {};
+  const parts = [];
+  if (it.kind === "timeline") {
+    if (v.date_kind === "explicit") parts.push("Explicit date");
+    if (v.date_kind === "month_only") parts.push("Month only, no day given");
+    if (v.date_kind === "ambiguous_format") parts.push("Date format is ambiguous");
+    if (v.assumption) parts.push(v.assumption);
+    if (v.time) parts.push(v.time_zone ? `Time zone: ${v.time_zone}` : "No time zone stated");
+  } else if (it.kind === "budget" && v.budget_type) {
+    parts.push(`Budget: ${BUDGET_TYPES[v.budget_type] || v.budget_type}`);
+    parts.push(v.currency ? `currency ${v.currency}` : "currency not stated");
+    if (v.approximate && v.budget_type !== "estimate") parts.push("approximate");
+  } else if (it.kind === "quantity" && v.count_kind) {
+    if (v.count_kind === "range") parts.push(`Range: ${v.min}–${v.max} ${v.unit}`);
+    if (v.count_kind === "approximate") parts.push(`Approximate (“${v.qualifier}”), not an exact requirement`);
+  }
+  return parts.length ? h("span", { class: "meta interp", style: "display:block" }, "Read as: " + parts.join(" · ")) : null;
+}
+
 function itemCard(it) {
   const head = h("span", { class: "item-head" }, badge(it.label), h("span", { class: "badge badge-cat" }, it.category_label));
   if (it.label === "missing") head.append(priorityBadge(it.priority || "medium"));
@@ -25,7 +48,8 @@ function itemCard(it) {
     it.label === "missing" ? h("span", { class: "quote" }, it.text + " — not mentioned in the request") : quoteLine(it),
     it.label !== "missing"
       ? h("span", { class: "meta", style: "display:block" }, `chars ${it.start}–${it.end}` + (it.occurrences > 1 ? ` · appears ${it.occurrences}×` : "") + (it.source === "ai" ? " · suggested by AI, verified" : ""))
-      : null);
+      : null,
+    it.label !== "missing" ? interpretationNote(it) : null);
   const li = h("li", { class: `item ${it.label}`, dataset: { key: "item:" + it.id } }, main);
   const earlier = (it.history || []).filter((e) => e && e.quote);
   if (earlier.length) {

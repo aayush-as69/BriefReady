@@ -310,3 +310,4 @@ h1, h2, h3, .brand-name { letter-spacing: -.025em; }
 .item.review { border-left-color: #e09b17; }
 .item.retracted { border-left-color: #9ca3af; }
 .meta.history { padding: 0 14px 10px; }
+.item-main .meta.interp { display: block; margin-top: 4px; color: var(--muted, #5b6474); }
