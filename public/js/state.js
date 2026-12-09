@@ -4,6 +4,7 @@ export const state = {
   config: { ai_available: false, max_chars: 20000 },
   samples: [],
   text: "",
+  requestFrom: "", // who sent the request (optional, typed by the user)
   analysis: null,
   brief: null,
   checklist: [],
@@ -28,7 +29,7 @@ export const state = {
 
 export function resetSession() {
   Object.assign(state, {
-    text: "", analysis: null, brief: null, checklist: [], questions: [], deferred: [], replies: [], nextReply: 1,
+    text: "", requestFrom: "", analysis: null, brief: null, checklist: [], questions: [], deferred: [], replies: [], nextReply: 1,
     changelog: [], lastResult: null, selected: null, activeDoc: "request", tensionStatus: {}, view: "intake", filter: "all",
     undo: [], redo: [], draftSavedAtMs: 0,
   });

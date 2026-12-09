@@ -21,6 +21,8 @@ export function describe(ev) {
     case "clarified": return `Client replied in ${where(ev.doc)}, but it is still unclear`;
     case "retracted": return `Client withdrew this in ${where(ev.doc)}`;
     case "accepted": return `Added to the brief by you from ${where(ev.doc)}`;
+    case "signed-off": return `Signed off${ev.role ? " as " + ev.role : ""}`;
+    case "ack-revoked": return "Sign-off withdrawn";
     default: return ev.type;
   }
 }

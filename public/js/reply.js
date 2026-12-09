@@ -107,6 +107,7 @@ function unaffected(res) {
 
 // ------------------------------------------------------------------ the view
 let pending = null; // { res, docId, text } while a reply is being reviewed
+let replyFrom = ""; // "Who sent it?" for the reply being written
 
 export function renderReply() {
   const root = h("div", { class: "reply" });
@@ -116,7 +117,7 @@ export function renderReply() {
   if (state.replies.length) {
     root.append(h("ol", { class: "reply-docs", role: "list", "aria-label": "Replies applied so far" }, state.replies.map((r) => {
       const n = state.changelog.filter((c) => c.replyId === r.id).length;
-      return h("li", null, icon("reply"), h("span", { class: "reply-doc-name" }, "Client reply " + r.id.replace("reply-", "")),
+      return h("li", null, icon("reply"), h("span", { class: "reply-doc-name" }, "Client reply " + r.id.replace("reply-", "") + (r.from ? " · " + r.from : "")),
         h("span", { class: "meta" }, `${r.at ? "applied " + timeText(r.at) + " · " : ""}${plural(n, "change")}`),
         h("button", { type: "button", class: "btn btn-ghost btn-sm", onclick: () => { state.activeDoc = r.id; select(null); window.dispatchEvent(new CustomEvent("br:evidence", { detail: { open: true } })); } }, "Read"));
     })));
@@ -147,9 +148,13 @@ export function renderReply() {
   });
   ta.addEventListener("input", () => { if (pending && ta.value !== pending.text) { pending = null; $("#reply-preview")?.setAttribute("hidden", ""); } });
 
+  const from = h("input", { id: "reply-from", class: "input", type: "text", maxlength: "80", autocomplete: "off", placeholder: state.requestFrom || "" });
+  from.value = replyFrom;
+  from.addEventListener("input", () => { replyFrom = from.value; });
   root.append(h("div", { class: "reply-box" },
     h("label", { for: "reply-text", class: "field-label" }, state.replies.length ? `Client reply ${state.nextReply}` : "Client reply"),
     ta, err,
+    h("div", { class: "field-from" }, h("label", { for: "reply-from", class: "field-label" }, "Who sent it? ", h("span", { class: "hint" }, "(optional; leave empty if it is the same person)")), from),
     h("p", { class: "hint", id: "reply-hint" }, `${unresolved} decision${unresolved === 1 ? " is" : "s are"} still unresolved. Only decisions the client explicitly answers, corrects, retracts or rules out can change; the original request is never changed.`),
     h("div", { class: "actions" }, btn,
       sampleReply ? h("button", { type: "button", class: "btn btn-ghost", id: "btn-sample-reply", onclick: () => { ta.value = sampleReply; pending = null; ta.focus(); } }, "Insert example reply") : null)));
@@ -222,7 +227,8 @@ function acceptStatement(u) {
 function applyReply({ res, docId, text }) {
   pushUndo(); // one undo step reverts the whole reply
   state.nextReply += 1;
-  state.replies.push({ id: docId, text, at: Date.now() });
+  state.replies.push({ id: docId, text, at: Date.now(), from: replyFrom.trim().slice(0, 80) });
+  replyFrom = "";
   state.analysis = { ...state.analysis, ...res.analysis };
 
   // Carry each requirement's history, priority and position across the update, then add the client's event.
@@ -305,7 +311,7 @@ function applyReply({ res, docId, text }) {
   requestAnimationFrame(() => document.getElementById("what-changed")?.scrollIntoView({ behavior: scrollBehavior(), block: "start" }));
 }
 
-export function resetReplyUi() { pending = null; }
+export function resetReplyUi() { pending = null; replyFrom = ""; }
 
 // ------------------------------------------------------------------ change log (History view)
 export function changelogText() {

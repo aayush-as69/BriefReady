@@ -122,7 +122,8 @@ Vanilla ES modules in `public/js`, no build step. Styles are `css/tokens.css` (d
 | `brief.js` | Brief editor and checklist |
 | `questions.js` | Grouped questions and the clarification email |
 | `reply.js` | Answer-back review, apply, change log |
-| `history.js` · `timeline.js` | Per-requirement history |
+| `history.js` · `timeline.js` | History view: per-requirement history, decision timeline, knowledge risk |
+| `decisions.js` | Pure functions for the decision timeline and knowledge risk (sources, senders, bus factor, flags) |
 | `present.js` | Presentation mode |
 | `export.js` | Export payloads, print fallback |
 | `draft.js` · `persist.js` | Opt-in local draft: storage, and the autosave / restore interface |
@@ -141,6 +142,17 @@ document id. Events: extracted, added, edited (one per editing session), restore
 answered, negative, corrected, clarified, retracted, accepted. A user edit is always `by: "you"`; only answer-back adds
 client events, and only from a verified quotation. History is kept in the tab (and in the draft, if enabled) and is
 limited to the current brief: there is no cross-project audit log.
+
+### Decisions and knowledge risk
+
+`decisions.js` treats a brief entry as a *decision* when it is settled: client wording, an answer, or wording you
+wrote (unclear, missing and conflict entries are open questions). A decision's sources are the documents behind it
+(its own quotation plus every client event in its history), the people who sent them (`state.requestFrom`, each
+reply's `from`; unnamed messages are one "Client"), you if you wrote or rewrote it, and anyone with an active sign-off.
+The bus factor is the smallest group of people whose absence leaves more than half the decisions with no source
+(checked exactly for groups of up to four). Flags: one person, one message holding at least half the decisions,
+deliverables/features/constraints/timeline/budget with one source and no sign-off, your wording only, two or more
+corrections or retractions, and sign-offs whose recorded text no longer matches.
 
 `answerback.apply_reply` tags every change-log row with a `change_type` (answered, negative, corrected, retracted,
 removed, clarified, still_unclear, added) and every unmatched statement with a `kind` (conflict, ambiguous_correction,

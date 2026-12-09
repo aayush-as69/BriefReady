@@ -11,7 +11,7 @@ import { renderQuestions, resetQuestionsUi } from "./questions.js";
 import { runExport, printBrief, projectName } from "./export.js";
 import { renderBrief, renderChecklist, resetBriefUi, focusBriefSearch } from "./brief.js";
 import { renderReply, renderChangelog, resetReplyUi } from "./reply.js";
-import { renderHistory } from "./history.js";
+import { renderHistory, historyTab } from "./history.js";
 import { openPresentation, isPresenting } from "./present.js";
 import { initDraftRecovery, touch, scheduleSave, forgetDraft, draftEnabled } from "./persist.js";
 
@@ -146,6 +146,7 @@ function renderAll(detail) {
   $("#reply-body").replaceChildren(renderReply());
   $("#history-body").replaceChildren(renderHistory());
   $("#log-body").replaceChildren(renderChangelog());
+  $("#log-body").hidden = historyTab() !== "requirements"; // the reply change log belongs to the per-requirement tab
   renderSource();
   renderInspector();
   markSelected();
@@ -196,6 +197,7 @@ function startSession(text, result) {
   resetSession();
   resetBriefUi(); resetQuestionsUi(); resetReplyUi();
   state.text = text;
+  state.requestFrom = $("#request-from").value.trim().slice(0, 80);
   state.analysis = result;
   state.brief = result.brief;
   seedHistory(state.brief);
@@ -260,6 +262,7 @@ async function newAnalysis() {
   resetSession();
   resetBriefUi(); resetQuestionsUi(); resetReplyUi();
   textarea.value = "";
+  $("#request-from").value = "";
   updateCounter();
   showError("");
   $("#sample-select").value = "";

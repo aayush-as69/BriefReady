@@ -49,6 +49,7 @@ export function buildSnapshot(state, now = Date.now()) {
     savedAtMs: now,
     sessionId: String(state.draftSessionId || ""),
     text: String(state.text || ""),
+    requestFrom: String(state.requestFrom || ""),
     analysis: compactAnalysis(state.analysis),
     brief: state.brief || null,
     checklist: state.checklist || [],
@@ -185,6 +186,7 @@ export function clearDraft(storage = browserStorage()) {
 export function applyDraft(state, draft) {
   if (!isValidDraft(draft)) return false;
   state.text = draft.text;
+  state.requestFrom = typeof draft.requestFrom === "string" ? draft.requestFrom : "";
   state.analysis = draft.analysis;
   state.brief = draft.brief;
   state.checklist = draft.checklist;

@@ -112,6 +112,10 @@
             <p id="char-count" class="counter" aria-live="polite">0 / 20,000</p>
           </div>
           <p id="input-error" class="error" role="alert" hidden></p>
+          <div class="field-from">
+            <label for="request-from" class="field-label">Who sent it? <span class="hint">(optional: a name, such as “Priya, owner”)</span></label>
+            <input id="request-from" class="input" type="text" maxlength="80" autocomplete="off">
+          </div>
           <fieldset id="ai-option" class="ai-option" hidden>
             <legend>Analysis mode <span class="hint">Contact details are masked before anything is sent to Claude, and every quote must pass exact verification.</span></legend>
             <label for="mode-rules"><input type="radio" id="mode-rules" name="analysis-mode" value="rules" checked> Rules only <span class="hint">(default: instant, offline, nothing leaves the server)</span></label>

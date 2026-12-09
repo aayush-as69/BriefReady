@@ -122,8 +122,20 @@ Questions the reply answers are marked "Answered in client reply N". One Undo re
 
 **History** shows, for each requirement in the current brief, what was extracted, what you edited and what each client
 reply changed, oldest first, with who made each change. Your edits are never shown as client approval. Below that is
-the change log of client replies, with the value before and after, the quotation and the reason. This history covers
-the current brief only; it is not an audit log and is not sent anywhere.
+the change log of client replies, with the value before and after, the quotation and the reason. History stays in the
+browser and is never sent anywhere.
+
+Two more tabs in **History** look across the whole brief:
+
+- **Decision timeline** lists every decision in order, grouped by the message it came from, with who made it: the
+  person who sent that message, you (for your edits) or whoever signed it off. Filter it to one person.
+- **Knowledge risk** shows the brief's *bus factor*: how many people would have to be unavailable before most decisions
+  had no source left. It flags decisions that rest on one person, on one message, or on your wording alone; scope,
+  money and date decisions with a single source and no sign-off; requirements the client changed more than once; and
+  sign-offs given for an earlier wording. Each flag lists its requirements, one click from the brief.
+
+Both are more useful when you say who sent each message: the request form and the reply form each have an optional
+**Who sent it?** field. Unnamed messages count as one client contact.
 
 ## 8. Present and export
 
