@@ -10,14 +10,30 @@ from . import answerback, service, verifier
 _CONTACT = re.compile(r"@|(?:\d[\s-]?){7,}")
 
 
+def check_kind(check):
+    """The report bucket a check name belongs to."""
+    for prefix, label in (("finds confirmed", "Finds stated facts"), ("flags unclear", "Flags vague or ambiguous wording"),
+                          ("never confirms", "Never confirms what it should not"), ("does not flag", "No false alarms"),
+                          ("reads ", "Right category"), ("reports missing", "Reports missing decisions"),
+                          ("not missing", "Does not call stated decisions missing"), ("tension", "Finds tensions"),
+                          ("contradiction", "Finds contradictions"), ("budget read", "Reads budget type")):
+        if check.startswith(prefix) and not check.startswith("every "):
+            return label
+    return "Integrity invariants (exact quotes, verification)"
+
+
+
 def _found(expected, quotes):
     return [e for e in expected if any(e.lower() in q.lower() for q in quotes)]
 
 
-def check_request(case):
-    """Return ``[(check_name, passed, detail)]`` for one request case."""
+def check_request(case, analyze=None):
+    """Return ``[(check_name, passed, detail)]`` for one request case.
+
+    ``analyze`` replaces ``service.analyze`` (used to evaluate live-model extraction).
+    """
     text, exp = case["text"], case["expect"]
-    r = service.analyze(text)
+    r = (analyze or service.analyze)(text)
     items = r["items"]
     conf = [i["quote"] for i in items if i["label"] == "confirmed"]
     uncl = [i["quote"] for i in items if i["label"] == "unclear"]

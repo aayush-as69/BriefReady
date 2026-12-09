@@ -112,9 +112,12 @@
             <p id="char-count" class="counter" aria-live="polite">0 / 20,000</p>
           </div>
           <p id="input-error" class="error" role="alert" hidden></p>
-          <div id="ai-option" class="ai-option" hidden>
-            <label for="use-ai"><input type="checkbox" id="use-ai"> Also ask Claude for suggestions <span class="hint">(optional — contact details are masked first, and every suggestion must pass exact quote verification)</span></label>
-          </div>
+          <fieldset id="ai-option" class="ai-option" hidden>
+            <legend>Analysis mode <span class="hint">Contact details are masked before anything is sent to Claude, and every quote must pass exact verification.</span></legend>
+            <label for="mode-rules"><input type="radio" id="mode-rules" name="analysis-mode" value="rules" checked> Rules only <span class="hint">(default: instant, offline, nothing leaves the server)</span></label>
+            <label for="mode-hybrid"><input type="radio" id="mode-hybrid" name="analysis-mode" value="hybrid"> Rules, plus suggestions from Claude</label>
+            <label for="mode-model"><input type="radio" id="mode-model" name="analysis-mode" value="model"> Live-model extraction <span class="hint">(Claude reads the whole request; quotes it cannot reproduce word for word are dropped)</span></label>
+          </fieldset>
           <div class="actions intake-actions">
             <button id="btn-analyze" class="btn btn-primary btn-lg" type="submit"><span class="btn-label">Analyse request</span><kbd class="kbd-on-primary" aria-hidden="true">Ctrl ↵</kbd></button>
             <button id="btn-clear" class="btn btn-ghost" type="button">Clear text</button>

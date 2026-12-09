@@ -23,7 +23,7 @@ BriefReady is built so that what it misses shows up as **Missing** or **Unclear*
 - **One brief at a time.** There is no project list, account or audit log. Requirement history covers the current brief only, and lives in the tab (and in the draft, if you turn draft recovery on).
 - **Draft recovery** is not encrypted.
 - The **rate limiter** keeps its counts in memory, separately in each server process.
-- The **optional AI path** has been tested with a fake transport (schema validation, made-up quotations, masking, fallback), but **not against the live Anthropic API**.
+- The **AI modes** are tested with fake transports (schema validation, made-up quotations, masking, refusals, fallback) and a scripted stand-in model. The quality harness for live-model extraction is ready, but [its report](model-evaluation.md) says plainly whether a live run has been recorded yet.
 
 ## Browser support
 

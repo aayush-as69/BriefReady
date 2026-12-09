@@ -26,17 +26,19 @@ includes a stack trace or your text.
 |---|---|
 | `/api/health` | `{"status": "ok", "version": "1.0.0"}`: a cheap liveness check |
 | `/api/health?check=full` | Engine and export self-tests, plus file and settings checks. `200` if all pass, `503` naming what failed. Rate-limited. See [deployment.md](deployment.md#4-health-checks). |
-| `/api/config` | `{"ai_available": false, "max_chars": 20000, "version": "1.0.0"}` |
+| `/api/config` | `{"ai_available": false, "ai_model": null, "max_chars": 20000, "version": "1.0.0"}`. `ai_model` names the model only when a key is set. |
 | `/api/samples` | `{"samples": [{"id", "label", "text", "reply"}, …]}`: the built-in example requests and replies |
 
 ## POST `/api/analyze`
 
 ```json
-{ "text": "Develop an advanced e-commerce platform…", "use_ai": false, "reference_date": "2026-12-08" }
+{ "text": "Develop an advanced e-commerce platform…", "mode": "rules", "reference_date": "2026-12-08" }
 ```
 
-`text` is required and must be 20,000 characters or fewer. `use_ai` takes effect only when the server has an API key,
-and it has its own, lower rate limit (`RATE_LIMIT_AI_PER_MINUTE`). `reference_date` is the user's local date, used only
+`text` is required and must be 20,000 characters or fewer. `mode` is `rules` (the default), `hybrid` (rules plus
+suggestions from Claude) or `model` (live-model extraction). The older `"use_ai": true` still means `hybrid`. The two
+AI modes take effect only when the server has an API key, and they have their own, lower rate limit
+(`RATE_LIMIT_AI_PER_MINUTE`). `reference_date` is the user's local date, used only
 to explain relative dates such as "tomorrow".
 
 The response has these fields:
@@ -48,6 +50,9 @@ The response has these fields:
 - `warnings`, `project_types`
 - `brief`, `checklist`
 - `reference_date`, `privacy`
+- `model_report`: `null` unless live-model extraction ran. Then it holds `model`, `latency_ms`, `input_tokens`,
+  `output_tokens`, `proposed`, `kept`, `agreed_with_rules`, `model_only`, `rules_safety_net`, `demoted` and `rejected`
+  (each dropped proposal with its quote and the reason)
 
 For the full item fields, see [architecture.md → Data model](architecture.md#data-model-item).
 

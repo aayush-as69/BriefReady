@@ -8,9 +8,10 @@ priority over `.env`. Never commit a real API key.
 
 | Variable | Purpose | Default |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | Turns on the optional AI suggestions. The key stays on the server and is never sent to the browser. | not set, so rules only |
-| `ANTHROPIC_MODEL` | The Claude model used for suggestions | `claude-sonnet-4-5` |
-| `AI_TIMEOUT_SECONDS` | How long to wait for the AI before falling back to rules only | `25` |
+| `ANTHROPIC_API_KEY` | Turns on the two optional AI modes (suggestions and live-model extraction). The key stays on the server and is never sent to the browser. | not set, so rules only |
+| `ANTHROPIC_MODEL` | The Claude model used by both AI modes | `claude-opus-5-5` |
+| `AI_EFFORT` | How hard the model thinks: `low`, `medium`, `high`, `xhigh` or `max` | `medium` |
+| `AI_TIMEOUT_SECONDS` | How long to wait for the AI before falling back to rules only | `60` |
 | `RATE_LIMIT_AI_PER_MINUTE` | AI analyses allowed per client per minute | `6` |
 | `RATE_LIMIT_API_PER_MINUTE` | API calls allowed per client per minute | `120` |
 | `CORS_ALLOWED_ORIGINS` | Comma-separated list of browser origins that may call the API from another site | empty, so same-origin only |

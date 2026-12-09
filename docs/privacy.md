@@ -21,15 +21,16 @@ Serve BriefReady over HTTPS in production, because client text travels from the 
 
 ## Optional AI mode
 
-AI is **off unless two things are both true**: the server has an `ANTHROPIC_API_KEY`, and the user ticks
-**Also ask Claude for suggestions** for that analysis.
+AI is **off unless two things are both true**: the server has an `ANTHROPIC_API_KEY`, and the user picks one of the two
+AI modes for that analysis: **Rules, plus suggestions from Claude** or **Live-model extraction**.
 
 When both are true:
 
 1. Email addresses and phone numbers are replaced with `[EMAIL]` and `[PHONE]`, and the masked text goes from **your server** to Anthropic's Messages API. The browser never contacts Anthropic, and the key never reaches the browser.
 2. The model can only **propose** items. Each proposal has to pass schema validation, has to quote the masked text word for word, and has to pass the same independent quote verifier as the rules engine.
-3. If anything fails, such as a timeout, invalid output or an invented quotation, BriefReady uses the rules-only result and labels it *"Rules-only fallback after an AI failure."*
-4. The interface always shows which mode produced the result.
+3. In suggestion mode, if anything fails, such as a timeout, invalid output or an invented quotation, BriefReady uses the rules-only result and labels it *"Rules-only fallback after an AI failure."*
+4. In live-model extraction, each item is checked on its own. Items with an invented or reworded quotation are dropped and listed under the analysis, so you can see what the model got wrong. A timeout, refusal or cut-off answer falls back to rules only, labelled as above.
+5. The interface always shows which mode produced the result.
 
 Nothing is sent to any external service in rules-only mode. The analysis is deterministic Python running on your server.
 

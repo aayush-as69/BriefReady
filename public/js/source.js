@@ -129,7 +129,8 @@ function classification(it) {
   else bits.push("Stated explicitly by the client, so it is Confirmed. The quotation is the only evidence used.");
   if (it.status === "corrected") bits.push("It replaces an earlier statement that the client corrected.");
   if (it.doc && it.doc !== "request") bits.push(`It comes from ${docLabel(it.doc).toLowerCase()}.`);
-  if (it.source === "ai") bits.push("It was suggested by the optional AI model and kept only because its quotation passed the same exact check.");
+  if (it.source === "ai") bits.push("It was found by Claude and kept only because its quotation passed the same exact check.");
+  if (it.source === "rules+model") bits.push("The rules engine and Claude both found this, with the same reading.");
   return bits.join(" ");
 }
 

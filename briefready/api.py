@@ -239,10 +239,13 @@ def _extract_file(data):
 
 def _analyze(data, client):
     text = _text(data, "text")
-    use_ai = bool(data.get("use_ai"))
-    if use_ai and not AI_LIMITER.allow(client):
+    mode = data.get("mode")
+    if mode is not None and mode not in service.MODES:
+        raise ApiError(400, "'mode' must be 'rules', 'hybrid' or 'model'.")
+    mode = mode or ("hybrid" if data.get("use_ai") else "rules")
+    if mode != "rules" and not AI_LIMITER.allow(client):
         raise ApiError(429, "Too many AI requests. Please wait a minute and try again, or use rules-only mode.")
-    return service.analyze(text, use_ai=use_ai, reference_date=_reference_date(data))
+    return service.analyze(text, mode=mode, reference_date=_reference_date(data))
 
 
 def _answer(data):
@@ -328,7 +331,7 @@ def handle(method, path, headers=None, body=b"", remote_addr="unknown"):
                 report = diagnostics.full_health()  # readiness: runs the engine and export self-tests
                 return (200 if report["status"] == "ok" else 503), report, extra
             if path == "/api/config":
-                return 200, {"ai_available": ai_mod.is_available(), "max_chars": MAX_CHARS, "version": __version__}, extra
+                return 200, {"ai_available": ai_mod.is_available(), "ai_model": ai_mod.model_name() if ai_mod.is_available() else None, "max_chars": MAX_CHARS, "version": __version__}, extra
             if path == "/api/samples":
                 return 200, {"samples": SAMPLES}, extra
             raise ApiError(404, "Not found.")

@@ -232,11 +232,12 @@ async function analyse(event) {
   label.textContent = "Analysing…";
   button.prepend(h("span", { class: "spinner", "aria-hidden": "true" }));
   try {
-    const useAi = Boolean($("#use-ai").checked) && !$("#ai-option").hidden;
+    const picked = document.querySelector('input[name="analysis-mode"]:checked');
+    const mode = !$("#ai-option").hidden && picked ? picked.value : "rules";
     const now = new Date();
     // The user's local date: relative dates ("tomorrow", "next Friday") are explained against it, never guessed.
     const referenceDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-    const result = await api("/api/analyze", { text, use_ai: useAi, reference_date: referenceDate }, { timeoutMs: useAi ? 90000 : 30000 });
+    const result = await api("/api/analyze", { text, mode, reference_date: referenceDate }, { timeoutMs: mode === "rules" ? 30000 : 90000 });
     startSession(text, result);
   } catch (err) {
     showError(err.message);

@@ -92,8 +92,19 @@ and the rules-only result is shown with a warning.
 
 ## Analysis modes
 
-`rules` (default) · `hybrid` (AI proposals all passed verification) · `rules_fallback` (AI requested but unavailable, failed
-validation, or failed verification). The mode and a note are returned with every analysis and displayed in the UI.
+- `rules` (default): the deterministic engine only.
+- `hybrid`: the model suggests items the rules missed. One failed suggestion discards every suggestion.
+- `model` (live-model extraction): the model extracts the whole request. Its items are checked one by one: an item that
+  breaks the schema or whose quote is not in the masked text word for word is dropped and listed in `model_report.rejected`;
+  an item whose claim its quote doesn't support is demoted to Unclear by the verifier, as for the rules. Where the model and
+  the rules quote overlapping text with the same category and label, the rules item is kept (it carries the parsed date,
+  money or count) and marked `source: "rules+model"`. The rules then fill in anything the model said nothing about.
+  Missing decisions are worked out from the final list, as in every mode. `briefready/model_eval.py` measures this mode
+  against the corpus; see [model-evaluation.md](model-evaluation.md).
+- `rules_fallback`: an AI mode was requested but there was no key, the call failed, the model refused or was cut off, or
+  (hybrid only) a suggestion failed verification.
+
+The mode and a note are returned with every analysis and displayed in the UI.
 
 ## Frontend
 

@@ -8,7 +8,9 @@ MODE_LABELS = {
     "rules": "Rules-only mode",
     "hybrid": "Hybrid mode (rules + AI suggestions, verifier is the authority)",
     "rules_fallback": "Rules-only fallback after an AI failure",
+    "model": "Live-model extraction (Claude extracts, the verifier is the authority)",
 }
+MODES = ("rules", "hybrid", "model")
 
 
 def summarize(items):
@@ -33,21 +35,82 @@ def _overlaps_any(item, others):
     return any(item["start"] < o["end"] and o["start"] < item["end"] for o in others)
 
 
-def analyze(text, use_ai=False, ai_transport=None, reference_date=None):
+def _model_extraction(text, rule_items, types, transport, safety_net=True):
+    """Live-model mode: the model extracts the request; every item still passes the verifier.
+
+    Quotes the model cannot reproduce verbatim are dropped one by one (and listed), not
+    silently kept. Where model and rules quote the same text with the same reading, the
+    rules item is kept because it carries the parsed date, money or count. With
+    ``safety_net`` the rules fill in anything the model said nothing about.
+    """
+    meta = {}
+    proposed, rejected = ai_mod.propose_items(text, transport, purpose="extract", meta=meta)
+    kept, agreed = [], 0
+    for p in proposed:
+        twin = next((r for r in rule_items if r["category"] == p["category"] and r["label"] == p["label"]
+                     and p["start"] < r["end"] and r["start"] < p["end"]), None)
+        if twin is not None:
+            agreed += 1
+            continue
+        if _overlaps_any(p, kept):
+            rejected.append({"quote": p["quote"], "reason": "Duplicates another item the model reported."})
+            continue
+        kept.append(p)
+    twins = [r for r in rule_items if any(p["category"] == r["category"] and p["label"] == r["label"]
+                                          and p["start"] < r["end"] and r["start"] < p["end"] for p in proposed)]
+    for r in twins:
+        r["source"] = "rules+model"
+    rest = [r for r in rule_items if r not in twins and not _overlaps_any(r, kept)] if safety_net else []
+    combined = _assemble(twins + kept + rest, types)
+    verified, report = verifier.verify_items(text, combined)
+    demoted = [f for f in report["failures"] if f["outcome"] == "demoted"
+               and any(i["id"] == f["item_id"] and i.get("source") == "ai" for i in combined)]
+    meta.update({
+        "kept": len(kept) + len(twins), "agreed_with_rules": agreed, "model_only": len(kept),
+        "rules_safety_net": len(rest), "rejected": rejected[:50], "demoted": len(demoted),
+    })
+    return verified, report, meta
+
+
+def analyze(text, use_ai=False, ai_transport=None, reference_date=None, mode=None, safety_net=True):
     """Run the complete analysis for ``text`` and return a JSON-serialisable dict.
 
+    ``mode`` is "rules", "hybrid" (rules plus AI suggestions) or "model" (live-model
+    extraction); ``use_ai=True`` without a mode means "hybrid".
     ``reference_date`` is an ISO date string (normally the user's local date, sent by the
     browser). Relative dates are explained against it; it never makes one Confirmed.
     """
+    requested = mode or ("hybrid" if use_ai else "rules")
+    if requested not in MODES:
+        raise ValueError("Unknown mode %r" % requested)
     ref = interpret.parse_reference_date(reference_date)
     rule_items, types, sentences = engine.extract_items(text, "request", ref)
     mode, note, warnings = "rules", "All results come from the deterministic rules engine. No AI was used.", []
     masked_for_ai = False
+    model_report = None
 
     items = _assemble(list(rule_items), types)
     verified, report = verifier.verify_items(text, items)
 
-    if use_ai:
+    if requested == "model":
+        if not (ai_mod.is_available() or ai_transport):
+            mode, note = "rules_fallback", "Live-model extraction was requested but no API key is configured on the server, so rules-only results are shown."
+        else:
+            try:
+                masked_for_ai = True
+                verified, report, model_report = _model_extraction(text, [dict(r) for r in rule_items], types, ai_transport, safety_net)
+                mode = "model"
+                n_rej = len(model_report["rejected"])
+                note = ("Claude extracted %d item(s); %d agreed with the rules engine. %d proposal(s) were dropped because the quote "
+                        "was not in the request word for word, and %d were demoted to Unclear by the verifier."
+                        % (model_report["kept"], model_report["agreed_with_rules"], n_rej, model_report["demoted"]))
+                if n_rej:
+                    warnings.append("%d model proposal(s) failed exact quote verification and were dropped. See the model report." % n_rej)
+            except ai_mod.AIError as exc:
+                mode, note = "rules_fallback", "The AI call failed (%s) so the rules-only result is shown." % exc
+                verified, report = verifier.verify_items(text, items)
+
+    if requested == "hybrid":
         if not (ai_mod.is_available() or ai_transport):
             mode, note = "rules_fallback", "AI analysis was requested but no API key is configured on the server, so rules-only results are shown."
         else:
@@ -85,4 +148,5 @@ def analyze(text, use_ai=False, ai_transport=None, reference_date=None):
         "privacy": {"emails_detected": sum(1 for c in contacts if c["kind"] == "email"),
                     "phones_detected": sum(1 for c in contacts if c["kind"] == "phone"), "masked_before_ai": masked_for_ai},
         "brief": brief_mod.generate_brief(verified, tensions), "checklist": brief_mod.generate_checklist(verified),
+        "model_report": model_report,
     }

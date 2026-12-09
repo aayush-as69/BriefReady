@@ -36,8 +36,10 @@ never stored. The limit is 20,000 characters, and a counter shows how close you 
 
 ![The request form with a sample selected](screenshots/02-paste.png)
 
-No API key is needed. If the server has one set, an extra **Also ask Claude for suggestions** option appears. It is
-off by default (see [Privacy and AI](privacy.md)).
+No API key is needed. If the server has one set, an **Analysis mode** choice appears: **Rules only** (the default),
+**Rules, plus suggestions from Claude**, or **Live-model extraction**, where Claude reads the whole request and every
+quote it gives must still be found word for word. Proposals that fail are listed under the analysis
+(see [Privacy and AI](privacy.md)).
 
 ## 2. Read the analysis
 
@@ -46,7 +48,7 @@ off by default (see [Privacy and AI](privacy.md)).
 - The **summary** counts what is Confirmed, Unclear and Missing, and how many conflicts are open. Click a count to filter the list. A **next step** line suggests what to do first.
 - The **requirement list** groups every item. Filter it by status or search it.
 - Select any item and the **evidence inspector** shows the exact quotation, its character positions and line in the original request, whether it passed verification, why it was classified that way, why it matters, the question to ask, related conflicts and the item's history. The quotation is highlighted in the source panel.
-- The badge shows which mode produced the result: *Rules-only*, *Hybrid*, or *Rules-only fallback after an AI failure*. BriefReady never claims an AI analysis that didn't happen.
+- The badge shows which mode produced the result: *Rules-only*, *Hybrid*, *Live-model extraction*, or *Rules-only fallback after an AI failure*. BriefReady never claims an AI analysis that didn't happen. In live-model mode each item says whether Claude found it, or the rules and Claude agree.
 
 Dates, money and counts are read cautiously. Formats like `05/06/2027`, "next Friday", a budget with no currency, or "a
 few hundred users" are marked Unclear and come with a question, instead of being guessed.

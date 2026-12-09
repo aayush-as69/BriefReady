@@ -52,7 +52,10 @@ export function renderStatus() {
     note += ` Contact details detected (${a.privacy.emails_detected} email, ${a.privacy.phones_detected} phone) would be masked before any AI call.`;
   }
   $("#mode-note").textContent = note;
-  $("#warnings").replaceChildren(...(a.warnings || []).map((w) => h("p", { class: "warning" }, icon("alert"), w)));
+  const dropped = (a.model_report && a.model_report.rejected) || [];
+  $("#warnings").replaceChildren(...(a.warnings || []).map((w) => h("p", { class: "warning" }, icon("alert"), w)),
+    dropped.length ? h("details", { class: "model-dropped" }, h("summary", null, `Show the ${plural(dropped.length, "dropped proposal")}`),
+      h("ul", null, ...dropped.map((d) => h("li", null, h("q", null, d.quote || "(no quote)"), " ", h("span", { class: "hint" }, d.reason))))) : null);
   renderNextAction();
 }
 
@@ -92,7 +95,8 @@ function itemRow(it) {
     if (it.occurrences > 1) meta.push(`appears ${it.occurrences}×`);
     if (it.doc && it.doc !== "request") meta.push("from " + docName(it.doc));
     if (it.verified === true) meta.push("quote verified");
-    if (it.source === "ai") meta.push("suggested by AI, verified");
+    if (it.source === "ai") meta.push("found by Claude, verified");
+    if (it.source === "rules+model") meta.push("rules and Claude agree");
   } else meta.push("not mentioned");
   const flags = [];
   if (it.status === "corrected") flags.push(badge("corrected"));

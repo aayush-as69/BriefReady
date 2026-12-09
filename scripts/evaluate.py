@@ -22,23 +22,12 @@ def _load(name):
         return json.load(fh)
 
 
-def _kind(check):
-    for prefix, label in (("finds confirmed", "Finds stated facts"), ("flags unclear", "Flags vague or ambiguous wording"),
-                          ("never confirms", "Never confirms what it should not"), ("does not flag", "No false alarms"),
-                          ("reads ", "Right category"), ("reports missing", "Reports missing decisions"),
-                          ("not missing", "Does not call stated decisions missing"), ("tension", "Finds tensions"),
-                          ("contradiction", "Finds contradictions"), ("budget read", "Reads budget type")):
-        if check.startswith(prefix) and not check.startswith("every "):
-            return label
-    return "Integrity invariants (exact quotes, verification)"
-
-
 def build_report():
     corpus, golden = _load("eval_corpus.json"), _load("golden_corpus.json")
     by_kind, by_cat, failures = defaultdict(lambda: [0, 0]), defaultdict(lambda: [0, 0]), []
     for case in golden + corpus["requests"]:
         for name, ok, detail in evaluation.check_request(case):
-            for bucket, key in ((by_kind, _kind(name)), (by_cat, case["category"])):
+            for bucket, key in ((by_kind, evaluation.check_kind(name)), (by_cat, case["category"])):
                 bucket[key][0] += ok
                 bucket[key][1] += 1
             if not ok:
