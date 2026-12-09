@@ -8,6 +8,8 @@ import {
   CONSENT_KEY, DRAFT_KEY, applyDraft, browserStorage, buildSnapshot, clearDraft, isStale, newSessionId,
   readConsent, readDraft, savedAtMs, setConsent, writeDraft,
 } from "./draft.js";
+import { PROJECT_VERSION, clearAllProjects, saveProject } from "./projects.js";
+import { projectName } from "./export.js";
 
 const storage = browserStorage();
 const SAVE_DELAY = 700;    // after the last change
@@ -93,12 +95,31 @@ export function scheduleSave() {
   timer = setTimeout(saveNow, wait);
 }
 
+// The current work, as a project in the local library (see projects.js). Only once there is an analysis.
+export function saveProjectNow(snapshot = buildSnapshot(state)) {
+  if (!consent || !available || !state.projectId || !state.analysis) return { ok: false, reason: "off" };
+  const entries = state.brief ? state.brief.sections.flatMap((s) => s.items) : [];
+  const now = Date.now();
+  const result = saveProject({
+    version: PROJECT_VERSION, id: state.projectId, name: projectName(), createdAtMs: state.projectCreatedAtMs || now, updatedAtMs: now, snapshot,
+  }, { storage, summary: {
+    client: state.requestFrom || "", entries: entries.length, replies: state.replies.length,
+    signedOff: entries.filter((b) => (b.acks || []).some((a) => !a.revokedAt && a.textAtAck === b.text)).length,
+  } });
+  if (!result.ok && (result.reason === "quota" || result.reason === "too_large")) {
+    warn("Could not save this project: browser storage is full or the project is too large. Delete old projects to free space.");
+  }
+  return result;
+}
+
 export function saveNow() {
   clearTimeout(timer);
   timer = null;
   if (!consent || !available || conflict) return;
   if (!state.text.trim() && !state.analysis) return; // nothing worth recovering yet
-  const result = writeDraft(buildSnapshot(state), { storage, expectedSavedAtMs: lastSavedAt });
+  const snapshot = buildSnapshot(state);
+  const result = writeDraft(snapshot, { storage, expectedSavedAtMs: lastSavedAt });
+  if (result.ok) saveProjectNow(snapshot);
   if (result.ok) {
     lastSavedAt = savedHere = result.savedAtMs;
     state.draftSavedAtMs = result.savedAtMs;
@@ -272,8 +293,8 @@ async function toggleConsent(event) {
   }
   box.checked = true; // stays on until the user confirms
   const ok = await confirmDialog({
-    title: "Turn off draft recovery?",
-    body: "The saved draft is deleted from this browser. Your current work stays open in this tab until you close it.",
+    title: "Turn off saving in this browser?",
+    body: "The saved draft and every saved project are deleted from this browser. Your current work stays open in this tab until you close it.",
     confirm: "Turn off and delete", danger: true,
   });
   if (!ok) return;
@@ -281,6 +302,7 @@ async function toggleConsent(event) {
   clearTimeout(timer);
   timer = null;
   const result = setConsent(false, storage);
+  clearAllProjects(storage);
   consent = false;
   lastSavedAt = 0;
   state.draftSavedAtMs = 0;
@@ -346,4 +368,11 @@ export function initDraftRecovery({ onRestore }) {
   window.addEventListener("storage", onStorageChange);
   window.addEventListener("pagehide", flushSave);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushSave(); });
+}
+
+// Before switching to another project or starting a new one, store the current one straight away.
+export function flushProject() {
+  clearTimeout(timer);
+  timer = null;
+  if (consent && available && !conflict && state.analysis) saveNow();
 }

@@ -1,5 +1,8 @@
-// Session state. Nothing here is persisted: it lives in memory for this tab only (draft.js saves a copy only
-// after the user opts in).
+// Session state. Nothing here is persisted: it lives in memory for this tab only (draft.js and projects.js save
+// a copy only after the user opts in).
+import { appendAudit } from "./audit.js";
+import { senderOf } from "./decisions.js";
+
 export const state = {
   config: { ai_available: false, max_chars: 20000 },
   samples: [],
@@ -25,13 +28,19 @@ export const state = {
   // Local draft metadata. sessionId survives "New analysis"; savedAt is reset.
   draftSessionId: "",
   draftSavedAtMs: 0,
+  // The project this work belongs to, its append-only audit log, and the user's own name (for sign-offs).
+  projectId: "",
+  projectName: "",
+  projectCreatedAtMs: 0,
+  audit: [],
+  yourName: "",
 };
 
 export function resetSession() {
   Object.assign(state, {
     text: "", requestFrom: "", analysis: null, brief: null, checklist: [], questions: [], deferred: [], replies: [], nextReply: 1,
     changelog: [], lastResult: null, selected: null, activeDoc: "request", tensionStatus: {}, view: "intake", filter: "all",
-    undo: [], redo: [], draftSavedAtMs: 0,
+    undo: [], redo: [], draftSavedAtMs: 0, projectId: "", projectName: "", projectCreatedAtMs: 0, audit: [],
   });
 }
 
@@ -151,6 +160,18 @@ export function logEvent(entry, event) {
   if (!Array.isArray(entry.history)) entry.history = [];
   entry.history.push({ at: Date.now(), ...event });
   if (entry.history.length > 60) entry.history.splice(1, entry.history.length - 60); // keep the first (origin) event
+  if (event.type !== "extracted") {
+    const actor = event.by === "client" ? senderOf(event.doc, state) : yourLabel();
+    audit(event.type, { actor, target: entry.text, detail: event.quote ? "“" + event.quote + "”" : event.to != null && event.type !== "edited" ? String(event.to) : null });
+  }
+}
+
+export const yourLabel = () => state.yourName || "You";
+
+// Append to the project's audit log. Undo never removes entries: the log is outside the undo snapshots.
+export function audit(action, { actor, target = null, detail = null } = {}) {
+  if (!Array.isArray(state.audit)) state.audit = [];
+  return appendAudit(state.audit, { actor: actor || yourLabel(), action, target, detail });
 }
 
 export function originEvent(entry) {

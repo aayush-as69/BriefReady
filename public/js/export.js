@@ -2,11 +2,12 @@
 // re-checks each client quotation against the source documents, so an entry can only be exported as
 // client-stated when its quotation is really in the client's words.
 import { h, copyText, download, toast } from "./dom.js";
-import { state, counts } from "./state.js";
+import { state, counts, audit } from "./state.js";
 import { api } from "./api.js";
 import { orderedQuestions, groupOf } from "./questions.js";
 
 export function projectName() {
+  if (state.projectName) return state.projectName;
   const d = state.analysis && state.analysis.items.find((i) => i.label === "confirmed" && i.category === "deliverables");
   return d ? d.quote.replace(/^./, (c) => c.toUpperCase()) : "Project brief";
 }
@@ -25,6 +26,7 @@ export function exportPayload(format, section) {
       items: s.items.filter((i) => i.text.trim()).map((i) => ({
         text: i.text, label: i.label, quote: i.quote, start: i.start, end: i.end, doc: i.doc, edited: i.edited,
         importance: i.importance || undefined,
+        signoffs: (i.acks || []).filter((a) => !a.revokedAt).map((a) => ({ name: a.name, role: a.role, date: longDate(a.at), current: a.textAtAck === i.text })),
       })),
     })),
   };
@@ -43,11 +45,16 @@ export function exportPayload(format, section) {
   };
 }
 
+function longDate(ms) {
+  try { return new Intl.DateTimeFormat("en-GB", { dateStyle: "long" }).format(new Date(ms)); } catch { return new Date(ms).toDateString(); }
+}
+
 const fromBase64 = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 
 export async function runExport(format, section, action) {
   try {
     const res = await api("/api/export", exportPayload(format, section));
+    audit(action === "copy" ? "copied brief" : "exported brief", { detail: format.toUpperCase() + (section ? ", one section" : "") });
     if (action === "copy") await copyText(res.content, section ? "Section copied" : "Brief copied to clipboard");
     else {
       download(res.filename, res.content_base64 ? fromBase64(res.content_base64) : res.content, res.mime);

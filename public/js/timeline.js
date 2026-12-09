@@ -4,6 +4,7 @@
 import { h, icon, timeText } from "./dom.js";
 
 const BY = { client: "Client", you: "You", analysis: "Analysis" };
+const who = (ev) => (ev.by === "named" ? ev.name || "Signed off" : BY[ev.by] || "You");
 const IMPORTANCE = { must: "Must have", should: "Should have", could: "Could have" };
 const where = (doc) => (!doc || doc === "request" ? "the original request" : "client reply " + String(doc).replace("reply-", ""));
 
@@ -32,7 +33,7 @@ function eventView(ev) {
   return h("li", { class: "tl-item tl-" + (ev.by || "you") },
     h("span", { class: "tl-dot", "aria-hidden": "true" }),
     h("div", { class: "tl-body" },
-      h("p", { class: "tl-head" }, h("span", { class: "tl-by" }, BY[ev.by] || "You"), h("span", { class: "tl-what" }, describe(ev)),
+      h("p", { class: "tl-head" }, h("span", { class: "tl-by" }, who(ev)), h("span", { class: "tl-what" }, describe(ev)),
         ev.at ? h("time", { class: "tl-time", datetime: new Date(ev.at).toISOString() }, timeText(ev.at)) : null),
       showChange ? h("p", { class: "tl-change" }, h("del", null, ev.from || "(empty)"), h("span", { class: "sr-only" }, " changed to "), icon("arrow", "icon-sm"), h("ins", null, ev.to || "(empty)")) : null,
       ev.quote ? h("p", { class: "tl-quote" }, "“" + ev.quote + "”") : null,

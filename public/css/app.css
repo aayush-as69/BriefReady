@@ -627,3 +627,31 @@ body.presenting { overflow: hidden; }
 .risk-table .num { text-align: right; }
 .field-from { display: grid; gap: var(--space-1); max-width: 420px; }
 .risk-table tbody th { text-transform: none; letter-spacing: normal; font-size: inherit; font-weight: 500; color: var(--ink); background: none; }
+.tl-named .tl-dot { border-color: var(--confirmed); }
+.tl-named .tl-by { color: var(--confirmed); }
+/* ---------------------------------------------------------------- projects, sign-offs, audit log */
+.proj-fields { display: grid; gap: var(--space-3); margin: var(--space-3) 0; }
+.proj-list { display: grid; gap: var(--space-2); margin: var(--space-3) 0; padding: 0; list-style: none; max-height: 50vh; overflow: auto; }
+.proj-item { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; justify-content: space-between; padding: var(--space-3) var(--space-4); border: var(--border); border-radius: var(--radius); background: var(--surface); }
+.proj-item.is-current { border-color: var(--accent-line); background: var(--accent-soft); }
+.proj-main { display: grid; gap: 2px; min-width: 0; }
+.proj-name { display: flex; gap: var(--space-2); align-items: center; font-weight: 600; overflow-wrap: anywhere; }
+.proj-actions { display: flex; gap: var(--space-2); }
+.proj-off { display: grid; gap: var(--space-2); margin: var(--space-3) 0; padding: var(--space-3) var(--space-4); border: var(--border); border-radius: var(--radius); background: var(--surface-2); }
+.proj-off .btn { justify-self: start; }
+.doc-signoff { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; margin: var(--space-2) 0; }
+.b-ack.is-signed { color: var(--confirmed); }
+.b-ack.is-stale { color: var(--unclear); }
+.ack-text { font-family: var(--font-serif); overflow-wrap: anywhere; }
+.ack-list { display: grid; gap: var(--space-2); margin: var(--space-3) 0; padding: 0; list-style: none; }
+.ack-row { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; font-size: var(--text-sm); }
+.ack-row .ack-withdraw { margin-left: auto; }
+.ack-row.is-revoked { color: var(--muted); text-decoration: line-through; }
+.audit-check { display: inline-flex; gap: 6px; align-items: center; font-size: var(--text-sm); }
+.audit-check.is-ok { color: var(--confirmed); }
+.audit-check.is-bad { color: var(--danger); }
+.audit-table td, .audit-table th { vertical-align: top; }
+.audit-target { max-width: 280px; overflow-wrap: anywhere; }
+.audit-detail { max-width: 320px; overflow-wrap: anywhere; color: var(--ink-2); }
+.b-ack { color: var(--ink-2); }
+.btn-projects { margin-top: var(--space-2); }

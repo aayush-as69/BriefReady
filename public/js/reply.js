@@ -1,7 +1,8 @@
 // Answer-back workspace: paste a client reply, review every proposed change against the current brief, then
 // apply it as one undoable step. Also renders the session change log (shown in the History view).
 import { $, h, icon, badge, copyText, toast, fmt, plural, emptyState, rerender, scrollBehavior, timeText } from "./dom.js";
-import { state, pushUndo, briefEntryForItem, sectionOf, logEvent, originEvent, uid } from "./state.js";
+import { state, pushUndo, briefEntryForItem, sectionOf, logEvent, originEvent, uid, audit } from "./state.js";
+import { senderOf } from "./decisions.js";
 import { api } from "./api.js";
 import { select } from "./source.js";
 
@@ -219,6 +220,7 @@ function acceptStatement(u) {
   pushUndo();
   const entry = { id: uid("r"), item_id: null, source: "extracted", label: "reply", text: u.quote, quote: u.quote, start: u.start, end: u.end, doc: u.doc, verified: true, edited: false };
   entry.history = [{ at: Date.now(), type: "accepted", by: "you", quote: u.quote, doc: u.doc }];
+  audit("accepted", { target: u.quote, detail: "added from client reply " + String(u.doc).replace("reply-", "") });
   sec.items.push(entry);
   toast(`Added to “${sec.title}” with the client’s wording`);
   rerender();
@@ -229,6 +231,7 @@ function applyReply({ res, docId, text }) {
   state.nextReply += 1;
   state.replies.push({ id: docId, text, at: Date.now(), from: replyFrom.trim().slice(0, 80) });
   replyFrom = "";
+  audit("applied client reply", { actor: senderOf(docId, state), detail: `client reply ${docId.replace("reply-", "")}: ${res.changes.length} change(s) reviewed and confirmed by you` });
   state.analysis = { ...state.analysis, ...res.analysis };
 
   // Carry each requirement's history, priority and position across the update, then add the client's event.

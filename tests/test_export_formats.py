@@ -171,3 +171,20 @@ def test_meta_and_question_groups_are_whitelisted():
     assert len(meta["title"]) == 120 and meta["replies"] is None and meta["open_questions"] is None and "evil" not in meta
     qs = brief_mod.sanitize_questions([{"text": "a", "group": "../etc"}, {"text": "b", "group": "timeline"}])
     assert [q["group"] for q in qs] == [None, "timeline"]
+
+
+def test_sign_offs_appear_in_every_format_and_stale_ones_say_so(tmp_path):
+    a = service.analyze(REQUEST)
+    raw = a["brief"]
+    entry = next(i for s in raw["sections"] for i in s["items"] if i["label"] == "confirmed")
+    entry["signoffs"] = [{"name": "Sara", "role": "Client", "date": "9 December 2026", "current": True},
+                         {"name": "Tom", "role": "Client", "date": "1 December 2026", "current": False},
+                         {"name": "", "role": "x"}, "junk"]
+    secs = brief_mod.sanitize_brief(raw)
+    line = "Signed off by Sara (Client) on 9 December 2026; Tom (Client) on 1 December 2026, for an earlier wording."
+    assert line in brief_mod.render_export(secs, fmt="md")[1]
+    assert line in brief_mod.render_export(secs, fmt="txt")[1]
+    docx = docx_export.render_docx(secs, [], [], {})
+    assert "Signed off by Sara (Client)" in files.extract_text("b.docx", docx, 20000)["text"]
+    text = _pdf_text(pdf_export.render_pdf(secs, [], [], {}), tmp_path)
+    assert "Signed off by Sara" in re.sub(r"\s+", " ", text)

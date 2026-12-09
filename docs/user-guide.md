@@ -85,6 +85,12 @@ The brief has 11 sections. Only verified client statements fill the factual sect
 - **Filter** by state or **search**. Filters change only what you see; exports always include the whole brief.
 - An entry that has changed shows **N changes**; click it to see its history in the inspector.
 - The **deliverables checklist** is built only from confirmed deliverables.
+- **Sign off** records who agreed to a requirement: their name, their role (Client, Freelancer, Agency or Other) and
+  the exact wording at that moment. **Sign off the brief…** at the top signs off every settled requirement in one step.
+  Unclear, missing and conflicting entries can't be signed off, because they are still open. If a signed-off
+  requirement is reworded later, it shows **Sign-off is for an earlier wording** until someone signs it off again.
+  Open a sign-off to withdraw it. You record sign-offs on someone's behalf (after a call or an email, say):
+  BriefReady does not check identities, and a sign-off is not a legal signature.
 
 ## 5. Ask the client
 
@@ -134,7 +140,13 @@ Two more tabs in **History** look across the whole brief:
   money and date decisions with a single source and no sign-off; requirements the client changed more than once; and
   sign-offs given for an earlier wording. Each flag lists its requirements, one click from the brief.
 
-Both are more useful when you say who sent each message: the request form and the reply form each have an optional
+The fourth tab, **Audit log**, lists everything that happened in this project, newest first: the analysis, every
+edit, each client reply, sign-offs and withdrawals, exports, and every Undo and Redo, with who did it and when.
+Undo never erases a log entry; it adds one. Each entry is chained to the one before it with a hash, so the tab can
+say **Chain intact**, or point at the entry that was changed or removed outside BriefReady. **Download CSV** saves the
+log for your records.
+
+The timeline, knowledge risk and audit log are more useful when you say who sent each message: the request form and the reply form each have an optional
 **Who sent it?** field. Unnamed messages count as one client contact.
 
 ## 8. Present and export
@@ -150,17 +162,26 @@ Presenting makes no network request.
 header: project, date, sources, how many quotations were verified, the analysis mode, the number of open questions,
 and a table of entries by state. Before formatting, the server re-checks every quotation against the source texts the
 browser sends; an entry whose quotation is not found is exported as **Awaiting confirmation**, never as client-stated.
-PDF and Word files carry the logo and page numbers. The built-in PDF writer covers Western European text only; for
+PDF and Word files carry the logo and page numbers. Each signed-off entry says who signed it off, in what role and
+when, and says so if the sign-off was for an earlier wording. The built-in PDF writer covers Western European text only; for
 other characters, such as ₹, BriefReady opens a clean print view instead. Word keeps every character.
 
 ## Keeping your work
 
 Normally everything stays in the current tab and is lost when you close it. If you turn on **Save my work in this
-browser** (on the Client request step), the request, brief, edits and replies are saved in this browser's local
-storage as you work, and the header says **Saved locally** with the time. After a refresh or an accidental close,
-BriefReady offers to **Restore** or **Discard** the draft. It never overwrites a newer draft saved by another tab.
-Turning the option off asks first, then deletes the draft. Local storage is not encrypted, so don't use it for
-confidential work on a shared computer.
+browser** (on the Client request step, or from **Projects**), the request, brief, edits and replies are saved in this
+browser's local storage as you work, and the header says **Saved locally** with the time. After a refresh or an
+accidental close, BriefReady offers to **Restore** or **Discard** the draft. It never overwrites a newer draft saved
+by another tab.
+
+With saving on, every analysed request is a **project**. **Projects** in the sidebar lists them with the client's name,
+the number of entries, replies and sign-offs, and when each was last changed. Open one to carry on where you left off
+(the project you leave is saved first), rename the open project, or delete one. **New analysis** keeps the current
+project in the list and starts another. The same dialog holds **Your name**, which the audit log, the timeline and
+your sign-offs use instead of "You".
+
+Turning saving off asks first, then deletes the draft, every project and your name from this browser. Local storage
+is not encrypted, so don't use it for confidential work on a shared computer.
 
 If the server can't be reached, is slow or returns an error, BriefReady says so in plain words, keeps everything you
 typed and lets you try again.

@@ -62,6 +62,10 @@ export function buildSnapshot(state, now = Date.now()) {
     tensionStatus: isObject(state.tensionStatus) ? state.tensionStatus : {},
     activeDoc: state.activeDoc || "request",
     view: state.view || state.activeTab || "analysis",
+    projectId: String(state.projectId || ""),
+    projectName: String(state.projectName || ""),
+    projectCreatedAtMs: Number(state.projectCreatedAtMs) || 0,
+    audit: Array.isArray(state.audit) ? state.audit : [],
   };
 }
 
@@ -202,6 +206,10 @@ export function applyDraft(state, draft) {
   state.view = view;
   state.activeTab = view; // drafts saved before views existed used this name
   state.draftSavedAtMs = savedAtMs(draft);
+  state.projectId = typeof draft.projectId === "string" ? draft.projectId : "";
+  state.projectName = typeof draft.projectName === "string" ? draft.projectName : "";
+  state.projectCreatedAtMs = Number(draft.projectCreatedAtMs) || 0;
+  state.audit = Array.isArray(draft.audit) ? draft.audit : [];
   return true;
 }
 

@@ -7,7 +7,7 @@ const { JSDOM } = require("jsdom");
 
 const ROOT = path.resolve(__dirname, "../../public");
 const BASE = process.env.BASE_URL || "http://127.0.0.1:5000";
-const ORDER = ["dom", "api", "state", "decisions", "draft", "ui", "timeline", "source", "views", "questions", "export", "brief", "reply", "history", "present", "resilience", "persist", "main"];
+const ORDER = ["dom", "api", "audit", "decisions", "state", "draft", "projects", "ui", "timeline", "source", "views", "questions", "export", "signoff", "brief", "reply", "history", "present", "resilience", "persist", "library", "main"];
 
 function bundle() {
   let out = "const __m = {};\n";

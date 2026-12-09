@@ -10,7 +10,7 @@ NODE = shutil.which("node")
 
 
 @pytest.mark.skipif(NODE is None, reason="Node.js is not installed; browser-module tests cannot run")
-@pytest.mark.parametrize("suite", ["decisions.test.mjs"])
+@pytest.mark.parametrize("suite", ["decisions.test.mjs", "audit.test.mjs", "projects.test.mjs"])
 def test_browser_module_suite(suite):
     result = subprocess.run([NODE, "--test", os.path.join(ROOT, "tests", "js", suite)], cwd=ROOT, capture_output=True, text=True, timeout=120)
     assert result.returncode == 0, result.stdout + result.stderr

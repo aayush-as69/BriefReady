@@ -1,17 +1,19 @@
 // History view, in three tabs: the history of each requirement, the decision timeline (every decision in order,
 // with who made it and where) and knowledge risk (decisions that depend on one person or one message).
 // Who made each change is always stated, and user edits are never shown as client-approved.
-import { h, icon, badge, plural, emptyState, rerender, timeText } from "./dom.js";
+import { h, icon, badge, plural, emptyState, rerender, timeText, download } from "./dom.js";
 import { state, entryStatus, STATUS_TEXT, briefEntryById } from "./state.js";
 import { selectBriefItem } from "./source.js";
 import { renderTimeline, describe } from "./timeline.js";
 import { timelineEvents, knowledgeRisk, docName } from "./decisions.js";
+import { verifyAudit, auditCsv } from "./audit.js";
+import { projectName } from "./export.js";
 
 let showAll = false;
 let tab = "requirements";
 let personFilter = "";
 const STATUS_BADGE = { client: "confirmed", edited: "edited", awaiting: "user" };
-const TABS = [["requirements", "By requirement"], ["timeline", "Decision timeline"], ["risk", "Knowledge risk"]];
+const TABS = [["requirements", "By requirement"], ["timeline", "Decision timeline"], ["risk", "Knowledge risk"], ["audit", "Audit log"]];
 
 export const historyTab = () => tab;
 
@@ -38,7 +40,7 @@ function tabBar() {
 }
 
 export function renderHistory() {
-  const panel = tab === "timeline" ? renderDecisionTimeline() : tab === "risk" ? renderKnowledgeRisk() : renderRequirementHistory();
+  const panel = tab === "timeline" ? renderDecisionTimeline() : tab === "risk" ? renderKnowledgeRisk() : tab === "audit" ? renderAuditLog() : renderRequirementHistory();
   return h("div", null, tabBar(), h("div", { id: "history-panel", role: "tabpanel", "aria-labelledby": "htab-" + tab }, panel));
 }
 
@@ -115,6 +117,29 @@ function renderKnowledgeRisk() {
     h("p", { class: "meta history-note" }, "Name who sent each message (on the request form and with each reply) to make this more accurate. Unnamed messages count as one client contact."));
 }
 
+// ------------------------------------------------------------------ audit log
+function renderAuditLog() {
+  const log = state.audit || [];
+  const check = verifyAudit(log);
+  const slug = projectName().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "project";
+  return h("div", { class: "audit" },
+    h("div", { class: "history-summary" },
+      h("p", null, h("strong", { class: "tnum" }, String(log.length)), log.length === 1 ? " entry" : " entries"),
+      h("p", { class: "audit-check " + (check.ok ? "is-ok" : "is-bad"), role: "status" }, icon(check.ok ? "check-circle" : "alert"),
+        check.ok ? " Chain intact: no entry has been changed or removed." : " " + check.reason),
+      h("button", { type: "button", class: "btn btn-secondary btn-sm", id: "btn-audit-csv", disabled: !log.length,
+        onclick: () => download(`${slug}-audit-log.csv`, auditCsv(log), "text/csv") }, icon("download"), "Download CSV")),
+    log.length
+      ? h("table", { class: "risk-table audit-table" },
+        h("caption", { class: "sr-only" }, "Audit log, newest first"),
+        h("thead", null, h("tr", null, ["#", "When", "Who", "Action", "Requirement", "Detail"].map((t) => h("th", { scope: "col" }, t)))),
+        h("tbody", null, [...log].reverse().map((e) => h("tr", null,
+          h("td", { class: "tnum" }, String(e.seq)), h("td", null, h("time", { datetime: new Date(e.at).toISOString() }, timeText(e.at, true))),
+          h("th", { scope: "row" }, e.actor), h("td", null, e.action), h("td", { class: "audit-target" }, e.target || "—"), h("td", { class: "audit-detail" }, e.detail || "")))))
+      : emptyState("Nothing logged yet", "Analyses, edits, replies, sign-offs, exports and undo are recorded here as they happen."),
+    h("p", { class: "meta history-note" }, "The audit log is append-only: Undo is recorded, never erased. Each entry carries a hash of the one before it, so a change made outside BriefReady shows up as a broken chain. It is kept with the project in this browser and is not a legal signature."));
+}
+
 // ------------------------------------------------------------------ per-requirement history
 function renderRequirementHistory() {
   const root = h("div", { class: "history" });
@@ -146,7 +171,9 @@ function renderRequirementHistory() {
         h("span", { class: "meta" }, section.title),
         h("button", { type: "button", class: "btn btn-ghost btn-sm", onclick: () => { selectBriefItem(b); window.dispatchEvent(new CustomEvent("br:navigate", { detail: { view: "brief", focus: `[data-bid="${b.id}"] textarea` } })); } }, "Open in the brief", icon("arrow", "icon-sm"))),
       h("p", { class: "history-text" }, b.text || "(empty)"),
-      renderTimeline(b.history));
+      renderTimeline([...(b.history || []), ...(b.acks || []).flatMap((a) => [
+        { at: a.at, type: "signed-off", by: "named", name: a.name, role: a.role, note: a.textAtAck !== b.text ? "For an earlier wording: “" + a.textAtAck + "”" : null },
+        a.revokedAt ? { at: a.revokedAt, type: "ack-revoked", by: "you", note: a.name } : null])].filter(Boolean).sort((x, y) => (x.at || 0) - (y.at || 0))));
   })));
   if (retracted.length) {
     root.append(h("h3", { class: "group-title section-title" }, h("span", { class: "group-name" }, "Withdrawn by the client"), h("span", { class: "group-count" }, String(retracted.length))));

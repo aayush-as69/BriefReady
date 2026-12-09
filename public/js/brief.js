@@ -4,6 +4,8 @@ import { $, $$, h, icon, badge, toast, autosize, emptyState, plural, rerender, s
 import { state, pushUndo, uid, counts, itemById, entryStatus, STATUS_TEXT, logEvent, originEvent } from "./state.js";
 import { selectBriefItem, selectPlaceholder, selectAnalysisItem } from "./source.js";
 import { runExport, projectName } from "./export.js";
+import { openSignOff, openBulkSignOff, activeAcks, currentAcks } from "./signoff.js";
+import { isDecision } from "./decisions.js";
 
 export const IMPORTANCE = [["", "No priority"], ["must", "Must have"], ["should", "Should have"], ["could", "Could have"]];
 const IMPORTANCE_NAME = Object.fromEntries(IMPORTANCE);
@@ -146,7 +148,7 @@ function briefRow(sec, item, index) {
     : item.edited ? h("span", { class: "edited-tag" }, "Edited by you") : null;
   return h("div", { class: cls, dataset: { bid: item.id, key: "brief:" + item.id } },
     h("div", { class: "b-main" }, ta,
-      h("div", { class: "b-line" }, statusBadge(item), item.importance ? h("span", { class: "imp-tag imp-tag-" + item.importance }, IMPORTANCE_NAME[item.importance]) : null, source),
+      h("div", { class: "b-line" }, statusBadge(item), item.importance ? h("span", { class: "imp-tag imp-tag-" + item.importance }, IMPORTANCE_NAME[item.importance]) : null, source, signOffButton(item)),
       h("div", { class: "b-meta" }, importance, sectionSelect, restore,
         changes ? h("button", { type: "button", class: "btn btn-ghost btn-sm b-history", onclick: () => { selectBriefItem(item); window.dispatchEvent(new CustomEvent("br:evidence", { detail: { open: true } })); } },
           icon("history"), plural(changes, "change")) : null)),
@@ -160,6 +162,16 @@ function briefRow(sec, item, index) {
         toast("Entry deleted. Use Undo to restore it.");
         rerender();
       })));
+}
+
+// Sign-off state of one entry, and the way to record or withdraw one. Open questions cannot be signed off.
+function signOffButton(item) {
+  if (!isDecision(item)) return null;
+  const active = activeAcks(item), current = currentAcks(item);
+  const label = current.length ? "Signed off by " + current.map((a) => a.name).join(", ")
+    : active.length ? "Sign-off is for an earlier wording" : "Sign off";
+  return h("button", { type: "button", class: "btn btn-ghost btn-sm b-ack" + (current.length ? " is-signed" : active.length ? " is-stale" : ""),
+    onclick: () => openSignOff(item) }, icon(current.length ? "check-circle" : "check"), label);
 }
 
 function briefSection(sec, n) {
@@ -227,6 +239,12 @@ function docHeader() {
   return h("header", { class: "doc-head" },
     h("p", { class: "doc-kicker" }, "Project brief"),
     h("p", { class: "doc-title" }, projectName()),
+    (() => {
+      const settled = entries.filter((b) => isDecision(b) && b.text.trim());
+      const signed = settled.filter((b) => currentAcks(b).length).length;
+      return h("p", { class: "doc-signoff" }, h("span", { class: "meta tnum" }, `${signed} of ${plural(settled.length, "settled requirement")} signed off`),
+        h("button", { type: "button", class: "btn btn-secondary btn-sm", id: "btn-bulk-signoff", onclick: () => openBulkSignOff() }, icon("check"), "Sign off the brief…"));
+    })(),
     h("dl", { class: "doc-meta" },
       h("div", null, h("dt", null, "Prepared"), h("dd", null, timeText(Date.now(), true).split(",")[0] || "Today")),
       h("div", null, h("dt", null, "Source"), h("dd", null, state.replies.length ? `Original request + ${plural(state.replies.length, "client reply", "client replies")}` : "Original request")),

@@ -95,7 +95,9 @@ The request can hold up to 50 questions. Questions marked answered, and duplicat
 { "format": "md", "brief": { … }, "checklist": [ … ], "questions": [ … ], "meta": { "mode_label": "Rules-only" }, "section": null }
 ```
 
-`format` is `md`, `txt`, `pdf` or `docx`. `section` (Markdown and plain text only) exports a single section. Each
+`format` is `md`, `txt`, `pdf` or `docx`. `section` (Markdown and plain text only) exports a single section. A brief
+entry may carry `signoffs`: up to 10 of `{"name", "role", "date", "current"}`, where `current` is `false` when the
+sign-off was given for an earlier wording. Each is printed under the entry. Each
 format returns:
 
 - **Markdown and plain text:** `{"filename", "content", "mime"}`.

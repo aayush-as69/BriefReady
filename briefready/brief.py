@@ -129,9 +129,29 @@ def sanitize_brief(brief):
                 "end": it.get("end") if isinstance(it.get("end"), int) else None,
                 "doc": _s(it.get("doc"), 20) if it.get("doc") else None, "edited": bool(it.get("edited")),
                 "importance": it.get("importance") if it.get("importance") in IMPORTANCE else None,
+                "signoffs": _sanitize_signoffs(it.get("signoffs")),
             })
         clean.append({"key": key, "title": SECTION_TITLES[key], "items": items})
     return clean
+
+
+def _sanitize_signoffs(raw):
+    out = []
+    for a in (raw if isinstance(raw, list) else [])[:10]:
+        if isinstance(a, dict) and isinstance(a.get("name"), str) and a["name"].strip():
+            out.append({"name": _s(a["name"], 80).strip(), "role": _s(a.get("role"), 30).strip(),
+                        "date": _s(a.get("date"), 40).strip(), "current": a.get("current") is True})
+    return out
+
+
+def signoff_line(it):
+    """"Signed off by …" for an export, or None. A sign-off for an earlier wording says so."""
+    parts = []
+    for a in it.get("signoffs") or []:
+        who = a["name"] + (" (%s)" % a["role"] if a["role"] else "")
+        when = " on %s" % a["date"] if a["date"] else ""
+        parts.append(who + when + ("" if a["current"] else ", for an earlier wording"))
+    return ("Signed off by " + "; ".join(parts) + ".") if parts else None
 
 
 def sanitize_checklist(checklist):
@@ -279,9 +299,9 @@ def _render_section(sec, md):
         if imp and not md:
             tag += " [%s]" % imp.upper()
         lines.append(("- **%s** %s%s" % (tag, it["text"], edited)) if md else "  * %s %s%s" % (tag, it["text"], edited))
-        src = _source_line(it, md)
-        if src:
-            lines.append(("  - _%s_" % src) if md else "      %s" % src)
+        for src in (_source_line(it, md), signoff_line(it)):
+            if src:
+                lines.append(("  - _%s_" % src) if md else "      %s" % src)
     return lines
 
 

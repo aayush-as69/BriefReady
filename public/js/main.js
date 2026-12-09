@@ -3,7 +3,7 @@
 import { $, $$, h, toast, fmt, plural, scrollBehavior } from "./dom.js";
 import { api } from "./api.js";
 import { installResilience } from "./resilience.js";
-import { state, resetSession, undo, redo, seedHistory, viewIsAvailable } from "./state.js";
+import { state, resetSession, undo, redo, seedHistory, viewIsAvailable, audit } from "./state.js";
 import { confirmDialog, openDialog, bindMenu, isolate, trapTab, dialogOpen } from "./ui.js";
 import { renderSource, renderInspector, markSelected } from "./source.js";
 import { renderStatus, renderAnalysis, renderTensions, renderTopQuestions, openTensions } from "./views.js";
@@ -13,7 +13,9 @@ import { renderBrief, renderChecklist, resetBriefUi, focusBriefSearch } from "./
 import { renderReply, renderChangelog, resetReplyUi } from "./reply.js";
 import { renderHistory, historyTab } from "./history.js";
 import { openPresentation, isPresenting } from "./present.js";
-import { initDraftRecovery, touch, scheduleSave, forgetDraft, draftEnabled } from "./persist.js";
+import { initDraftRecovery, touch, scheduleSave, forgetDraft, draftEnabled, flushProject } from "./persist.js";
+import { newProjectId, readYourName } from "./projects.js";
+import { openProjects } from "./library.js";
 
 const VIEWS = ["intake", "analysis", "brief", "questions", "reply", "history"];
 const textarea = $("#request-text");
@@ -204,6 +206,11 @@ function startSession(text, result) {
   state.checklist = result.checklist;
   state.questions = result.questions.map((q) => ({ ...q }));
   state.deferred = result.deferred_questions || [];
+  state.projectId = newProjectId();
+  state.projectCreatedAtMs = Date.now();
+  const c = result.counts || {};
+  audit("created project", { detail: state.requestFrom ? "request from " + state.requestFrom : null });
+  audit("analysed request", { detail: `${result.mode_label}: ${c.confirmed || 0} confirmed, ${c.unclear || 0} unclear, ${c.missing || 0} missing; ${c.quotes_verified || 0}/${c.quotes_total || 0} quotes verified` });
   touch();
   setView("analysis", { focusHeading: true });
 }
@@ -254,10 +261,11 @@ async function analyse(event) {
 async function newAnalysis() {
   if (state.analysis && !(await confirmDialog({
     title: "Start a new analysis?",
-    body: "Your current brief, questions and history will be cleared" + (draftEnabled() ? ", and the saved local draft will be removed." : ". Export anything you need first."),
+    body: draftEnabled() ? "The current project stays in your projects list in this browser, and you start a new one." : "Your current brief, questions and history will be cleared, because saving in this browser is off. Export anything you need first.",
     confirm: "Clear and start over", danger: true,
   }))) return;
   closeRail(false);
+  flushProject();
   forgetDraft();
   resetSession();
   resetBriefUi(); resetQuestionsUi(); resetReplyUi();
@@ -292,11 +300,13 @@ async function loadConfig() {
 // ------------------------------------------------------------------ undo / redo
 function doUndo() {
   if (!state.analysis || !undo()) return;
+  audit("undo");
   toast("Last change undone");
   renderAll();
 }
 function doRedo() {
   if (!state.analysis || !redo()) return;
+  audit("redo");
   toast("Change restored");
   renderAll();
 }
@@ -356,14 +366,19 @@ function onKeydown(e) {
 // ------------------------------------------------------------------ boot
 async function boot() {
   installResilience();
-  initDraftRecovery({ onRestore: () => {
+  state.yourName = readYourName();
+  const afterLoad = () => {
     textarea.value = state.text;
+    $("#request-from").value = state.requestFrom || "";
     updateCounter();
     showError("");
+    closeRail(false);
     resetBriefUi(); resetQuestionsUi(); resetReplyUi();
     if (state.analysis) seedHistory(state.brief);
     setView(state.analysis ? (VIEWS.includes(state.view) && state.view !== "intake" ? state.view : "analysis") : "intake", { focusHeading: true });
-  } });
+  };
+  initDraftRecovery({ onRestore: afterLoad });
+  $("#btn-projects").addEventListener("click", () => openProjects({ onOpen: afterLoad, onNew: newAnalysis }));
   document.addEventListener("input", touch, true);
   document.addEventListener("change", touch, true);
   document.addEventListener("keydown", onKeydown);

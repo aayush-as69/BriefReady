@@ -5,7 +5,7 @@ and a status summary), every section (empty ones say "To be confirmed"), each en
 priority, edit marker and source quotation with offsets, the checklist and the open questions,
 grouped as in the app.
 """
-from .brief import (IMPORTANCE, SECTIONS, STATUS_ROWS, TBC, TBC_LONG, _source_line, grouped_questions, meta_rows,
+from .brief import (IMPORTANCE, signoff_line, SECTIONS, STATUS_ROWS, TBC, TBC_LONG, _source_line, grouped_questions, meta_rows,
                     status_counts)
 
 TAGS = {"confirmed": "Client-stated", "unclear": "Unclear", "missing": "Missing", "user": "User-added",
@@ -47,7 +47,7 @@ def blocks(brief_sections, checklist=(), questions=(), meta=None):
                 "tag": UNVERIFIED_TAG if it.get("unverified") else TAGS[it["label"]], "label": label,
                 "importance": IMPORTANCE.get(it.get("importance")),
                 "text": it["text"] + (" (edited)" if it.get("edited") and it["label"] != "user" else ""),
-                "source": _source_line(it, True),
+                "source": " ".join(s for s in (_source_line(it, True), signoff_line(it)) if s) or None,
             }))
     out.append(("heading", "Deliverables checklist"))
     if not checklist:

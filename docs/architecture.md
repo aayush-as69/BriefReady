@@ -127,6 +127,9 @@ Vanilla ES modules in `public/js`, no build step. Styles are `css/tokens.css` (d
 | `present.js` | Presentation mode |
 | `export.js` | Export payloads, print fallback |
 | `draft.js` · `persist.js` | Opt-in local draft: storage, and the autosave / restore interface |
+| `projects.js` · `library.js` | Local project library (one localStorage key per project, plus an index) and the Projects dialog |
+| `audit.js` | Append-only, hash-chained audit log: append, verify, CSV |
+| `signoff.js` | Named sign-offs on brief entries, one at a time or for the whole brief |
 | `main.js` | Boot, view routing, rendering, keyboard shortcuts |
 
 The workspace has six views (`intake`, `analysis`, `brief`, `questions`, `reply`, `history`). `setView` shows one at a
@@ -165,6 +168,27 @@ The server remains stateless. `draft.js` stores a versioned snapshot in `localSt
 Writes are debounced, refused without consent, capped in size, and rejected when another tab has saved a newer draft; restore is
 always an explicit user action. Corrupt, blocked or quota-exceeded storage returns a status instead of throwing, and disabling
 consent deletes the stored draft. Nothing is sent over the network.
+
+### Projects, sign-offs and the audit log
+
+With the same consent, `projects.js` keeps each analysed request as a project under `briefready.project.<id>.v1`, with a
+small index (`briefready.projects.v1`) for the switcher. A project is `{version, id, name, createdAtMs, updatedAtMs,
+snapshot}`, where `snapshot` is the same object as a draft (so it validates the same way) and now also carries the
+project id, name and audit log. It is written on every autosave, and straight away before switching or starting a new
+project. Writes are refused without consent, capped at 1.5 MB per project, and report quota errors. Turning consent off
+deletes every project and the stored name (`briefready.yourname.v1`).
+
+A sign-off is stored on its brief entry as `acks: [{id, name, role, at, textAtAck, recordedBy, revokedAt}]`. It covers
+`textAtAck`; when the entry's text differs, the sign-off is shown, exported and flagged as being for an earlier wording.
+Sign-offs are part of the brief, so Undo applies to them.
+
+`state.audit` is an append-only list of `{seq, at, actor, action, target, detail, prev, hash}`. `logEvent` adds an
+entry for every requirement event except the original extraction; the analysis, reply application, accepted
+statements, sign-offs, withdrawals, renames, exports, opening a project and Undo/Redo add their own. The log is kept
+out of the undo snapshots, so Undo records an entry instead of removing one. `hash` is FNV-1a over the entry's fields
+including `prev`, the previous entry's hash; `verifyAudit` reports the first entry whose hash or link does not match.
+This catches edits made outside the app, not a determined forger with access to the browser: it is not a signature.
+The log keeps the newest 2,000 entries.
 
 ## Dates, money and counts (`interpret.py`)
 

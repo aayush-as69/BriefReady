@@ -35,6 +35,8 @@ cd /tmp && npm i jsdom axe-core && cd - && NODE_PATH=/tmp/node_modules python -m
 | `tests/e2e/jsdom_compat.cjs` (via `tests/test_jsdom_journeys.py`) | The app in a browser without IntersectionObserver, the async clipboard, AbortController, `inert` and fullscreen: starts, analyses, copies with the fallback, presents with `aria-hidden` instead of `inert`, restores on close, no script errors |
 | `tests/test_diagnostics.py` | Liveness stays minimal; full health runs engine/export/file/settings checks and returns 503 naming a failed check; no secret, path or environment value in any output; every invalid setting is named (non-numeric limits, `*` CORS, origins with paths or plain http, odd `TRUST_PROXY`, short key); a bad number no longer stops the server; the doctor passes on this checkout and on a live server, explains a bad setting with a fix, catches a proxy that strips security headers and CSRF protection, and reports an unreachable server; deployment files agree on the health path |
 | `tests/e2e/test_workflow.py` | Real-browser journey through the six workspace views: paste → analyse → verify → review → edit brief → questions → export menu → client reply → history and change log; keyboard tab navigation; accessible names; the evidence panel as a phone sheet |
+| `tests/e2e/test_projects.py` | Sign-offs: recorded with name and role, shown as stale after a rewording, exported (with “for an earlier wording”), withdrawn, undone; bulk sign-off skips open questions and clears the knowledge-risk flag; the audit log lists every action, stays intact, logs Undo and downloads as CSV; projects: the off state, turning saving on, naming yourself and the project, two projects, switching, surviving a reload, deleting, and turning saving off deleting them all |
+| `tests/js/audit.test.mjs` · `tests/js/projects.test.mjs` | Audit chain, tamper detection (edit, removal, reordering), clamping and trimming, CSV quoting and formula defusing; project storage without consent, save/list/load/delete, invalid ids and snapshots, corrupt data, size and quota limits, clearing everything |
 | `tests/e2e/test_decisions.py` | Decision timeline names the sender of each message (request and reply), filters by person and moves between tabs with the arrow keys; knowledge risk shows a bus factor of 1 for a single client contact and opens a flagged requirement in the brief |
 | `tests/js/decisions.test.mjs` (via `tests/test_js_units.py`) | Senders, sources (messages, your rewrites, active sign-offs), timeline order and who decided, bus factor, every knowledge-risk flag, and stale sign-offs |
 | `tests/e2e/test_workspace.py` | The redesigned workspace: view routing from the sidebar and `g`+key shortcuts, the shortcuts dialog and `/` search; the save indicator never claims a save that did not happen; per-requirement history keeps user edits and client changes apart and never labels a user edit as client-approved; one Undo reverts a whole reply and Redo reapplies it; question groups, keyboard reordering, “Mark answered” and “Answered in client reply 1”; conflicts resolved and undone; the evidence inspector explains a selected item |
@@ -52,6 +54,17 @@ cd /tmp && npm i jsdom axe-core && cd - && NODE_PATH=/tmp/node_modules python -m
 | Tension detection never invents evidence | `test_invariants`, `test_verify_tensions_drops_invented_evidence` |
 | Exports preserve classification rules | `test_export_preserves_classification_and_tbc`, `test_export_labels_user_added…` |
 | Whole workflow works without an API key | all suites run with no key; `test_works_without_api_key_and_never_claims_ai` |
+
+## Results recorded for the Round 3 features
+
+- `python -m pytest` with jsdom, axe-core, Playwright 1.63 + Chromium and `pdftotext`: **452 passed, 0 failed**
+  (live-model extraction 443, decision timeline and knowledge risk 446, projects, sign-offs and audit log 452).
+- `python scripts/evaluate.py`: still **603 of 603 checks pass** (rules mode is unchanged).
+- `python scripts/evaluate_model.py --simulated`: every evidence invariant holds (279 of 279 confirmed items exact and
+  verified, 66 of 66 requests clean on re-verification), and every invented or reworded quote from the scripted model
+  was dropped. No live model was called: there was no API key on the build machine.
+- axe-core now also checks the decision timeline, knowledge risk and audit log tabs, the sign-off dialog and the
+  Projects dialog: no violations.
 
 ## Results recorded for the workspace redesign
 

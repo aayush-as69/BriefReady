@@ -48,7 +48,7 @@ To check your setup, run `python -m briefready.doctor`. It reports anything that
 flowchart LR
     A[Client message<br/>pasted or uploaded] --> B[Rules engine<br/>deterministic Python]
     B --> C{Quote verifier}
-    AI[Optional: Claude<br/>suggestions] -. proposals only .-> C
+    AI[Optional: Claude<br/>suggestions or<br/>live-model extraction] -. proposals only .-> C
     C -->|verified| D[Confirmed / Unclear / Missing]
     D --> E[Tensions and<br/>prioritised questions]
     E --> F[Editable brief]
@@ -78,6 +78,12 @@ flowchart LR
 - Four visible entry states: client wording, edited by you, unresolved and awaiting confirmation. Edits keep the original quotation, and "Restore original wording" brings the client's wording back.
 - Each requirement keeps its own history of what was extracted, what you changed and what each client reply changed. Your edits are never labelled as client-approved.
 - Deliverables checklist built only from confirmed deliverables.
+- Named sign-offs: record who agreed to each requirement, in what role and on which wording. A sign-off on wording that later changed is flagged.
+
+**Decisions and accountability**
+- A decision timeline of every decision in order, with who made it and which message it came from.
+- A knowledge-risk view with the brief's bus factor, flagging decisions that rest on one person, one message or your wording alone.
+- An append-only, hash-chained audit log of every action, including Undo, downloadable as CSV.
 
 </td><td width="50%" valign="top">
 
@@ -89,7 +95,8 @@ flowchart LR
 
 **Output and reliability**
 - Export to Markdown, plain text, PDF or Word, generated on your own server, with a title page, metadata and page numbers. Quotations are re-checked against the source before export.
-- Optional draft recovery, off by default, which saves only in your browser.
+- Optional saving in your browser, off by default: draft recovery and a list of projects you can switch between.
+- Optional live-model extraction with Claude, held to the same quote verification, with a [quality report](docs/model-evaluation.md) against the evaluation corpus.
 - Clear messages when you're offline, the server is slow or a request times out. Your work is kept.
 - Keyboard and screen-reader support, checked with axe-core.
 
@@ -106,7 +113,7 @@ See the **[user guide](docs/user-guide.md)** for a walkthrough with screenshots.
 
 - There are no accounts, no database, no analytics and no third-party scripts, fonts or CDNs.
 - Text you paste goes only to the BriefReady server the page came from. It is analysed in memory and is not stored or logged.
-- Draft recovery is opt-in. Drafts stay in your browser's local storage and are not encrypted.
+- Saving is opt-in. Drafts and projects stay in your browser's local storage and are not encrypted.
 - AI is optional. If you turn it on, email addresses and phone numbers are masked before the text is sent. Every AI suggestion still has to pass the quote verifier.
 
 For details, see [docs/privacy.md](docs/privacy.md) and [SECURITY.md](SECURITY.md).

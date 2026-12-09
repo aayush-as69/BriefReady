@@ -20,7 +20,8 @@ BriefReady is built so that what it misses shows up as **Missing** or **Unclear*
 
 - **PDF** export covers Western European characters only. For other scripts, use Word export or your browser's Save as PDF.
 - **Undo and redo** cover the current tab only.
-- **One brief at a time.** There is no project list, account or audit log. Requirement history covers the current brief only, and lives in the tab (and in the draft, if you turn draft recovery on).
+- **Projects live in one browser.** There are no accounts and no sync: projects, sign-offs and audit logs stay in the browser's local storage, so another computer or browser can't see them. Clearing site data deletes them.
+- **Sign-offs are recorded, not verified.** The person using the app records who signed off; BriefReady can't check that person's identity. The audit log's hash chain detects edits made outside the app, but it is not a cryptographic signature.
 - **Draft recovery** is not encrypted.
 - The **rate limiter** keeps its counts in memory, separately in each server process.
 - The **AI modes** are tested with fake transports (schema validation, made-up quotations, masking, refusals, fallback) and a scripted stand-in model. The quality harness for live-model extraction is ready, but [its report](model-evaluation.md) says plainly whether a live run has been recorded yet.
@@ -50,6 +51,5 @@ by a jsdom run with the newer features removed, not by running those browsers.
 - Numbered answers in replies ("1. … 2. …")
 - Recognising more ways people phrase corrections
 - A larger evaluation corpus built from real client messages, collected with consent and anonymised
-
-These are intentionally **not** planned: live-model extraction with a quality report, a decision timeline or bus-factor
-view, and multiple projects, audit logs or named acknowledgements.
+- A recorded live-model run in [model-evaluation.md](model-evaluation.md), and a decision on whether live-model
+  extraction should ever be the default
