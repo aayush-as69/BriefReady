@@ -68,6 +68,9 @@ def test_health_never_reveals_secrets_paths_or_environment(client, monkeypatch):
     ({"CORS_ALLOWED_ORIGINS": "http://example.com"}, "warn", "CORS_ALLOWED_ORIGINS"),
     ({"TRUST_PROXY": "yes"}, "warn", "TRUST_PROXY"),
     ({"ANTHROPIC_API_KEY": "abc"}, "warn", "ANTHROPIC_API_KEY"),
+    ({"AI_TIMEOUT_SECONDS": "300"}, "warn", "AI_TIMEOUT_SECONDS"),
+    ({"ANTHROPIC_MODEL": "claude-sonnet-4-5"}, "warn", "ANTHROPIC_MODEL"),
+    ({"AI_EFFORT": "extreme"}, "warn", "AI_EFFORT"),
 ])
 def test_configuration_problems_are_named(env, level, name):
     problems = diagnostics.config_problems(env)
@@ -76,7 +79,8 @@ def test_configuration_problems_are_named(env, level, name):
 
 def test_valid_configuration_has_no_problems():
     env = {"PORT": "8080", "CORS_ALLOWED_ORIGINS": "https://a.example, http://localhost:3000", "TRUST_PROXY": "1",
-           "RATE_LIMIT_API_PER_MINUTE": "60", "AI_TIMEOUT_SECONDS": "20", "ANTHROPIC_API_KEY": SECRET}
+           "RATE_LIMIT_API_PER_MINUTE": "60", "AI_TIMEOUT_SECONDS": "20", "ANTHROPIC_API_KEY": SECRET,
+           "ANTHROPIC_MODEL": "claude-opus-5-5", "AI_EFFORT": "high"}
     assert diagnostics.config_problems(env) == []
     assert all(SECRET not in m for _, _, m in diagnostics.config_problems(dict(env, ANTHROPIC_API_KEY="x")))
 
@@ -158,3 +162,30 @@ def test_deployment_files_agree_on_the_health_check():
     assert "gunicorn app:app" in read("Procfile")
     deploy = read("docs/deployment.md")
     assert "python app.py" in deploy and "Docker is optional" in deploy and "python -m briefready.doctor" in deploy
+
+
+def _read(*parts):
+    with open(os.path.join(ROOT, *parts), encoding="utf-8") as fh:
+        return fh.read()
+
+
+def test_timeouts_form_one_chain_so_a_slow_ai_call_falls_back_instead_of_being_killed(monkeypatch):
+    import re
+    bridge = int(re.search(r"CHILD_TIMEOUT_MS = (\d+)", _read("src", "lib", "bridge.js")).group(1)) / 1000
+    browser = int(re.search(r'mode === "rules" \? \d+ : (\d+)', _read("public", "js", "main.js")).group(1)) / 1000
+    workers = [int(re.search(r"--timeout (\d+)", _read(f)).group(1)) for f in ("Dockerfile", "Procfile", "render.yaml")]
+    assert diagnostics.AI_TIMEOUT_DEFAULT <= diagnostics.AI_TIMEOUT_MAX < bridge < browser < min(workers)
+    monkeypatch.setenv("AI_TIMEOUT_SECONDS", "600")
+    assert diagnostics.ai_timeout() == diagnostics.AI_TIMEOUT_MAX
+    monkeypatch.setenv("AI_TIMEOUT_SECONDS", "nonsense")
+    assert diagnostics.ai_timeout() == diagnostics.AI_TIMEOUT_DEFAULT
+
+
+def test_default_model_is_documented_the_same_everywhere():
+    from briefready import ai
+    assert ai.DEFAULT_MODEL in diagnostics.KNOWN_MODELS
+    assert "ANTHROPIC_MODEL=%s" % ai.DEFAULT_MODEL in _read(".env.example")
+    assert "| `%s` |" % ai.DEFAULT_MODEL in _read("docs", "configuration.md")
+    assert "| `%d` |" % diagnostics.AI_TIMEOUT_DEFAULT in _read("docs", "configuration.md")
+    assert "AI_TIMEOUT_SECONDS=%d" % diagnostics.AI_TIMEOUT_DEFAULT in _read(".env.example")
+    assert "| Items accepted from the AI | %d |" % ai.MAX_ITEMS in _read("docs", "configuration.md")

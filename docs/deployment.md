@@ -21,7 +21,7 @@ Use gunicorn (installed by `requirements.txt`) behind HTTPS. Client text is sent
 anything other than your own computer must use HTTPS.
 
 ```bash
-gunicorn app:app --bind 127.0.0.1:8000 --workers 2
+gunicorn app:app --bind 127.0.0.1:8000 --workers 2 --timeout 100
 ```
 
 Put a reverse proxy (nginx, Caddy, your platform's router) in front of it for HTTPS, and set `TRUST_PROXY=1` so rate
@@ -90,7 +90,7 @@ standard library only, prints “set” or “not set” for secrets, sends no c
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | “Could not reach the BriefReady server” in the page | The server stopped, or a proxy is not forwarding `/api/` | Run the doctor with `--url`; check the server's own log. |
-| “The server took too long to answer” | The server is overloaded, or optional AI is slow | Check `/api/health?check=full`; the engine check reports its time. Raise `AI_TIMEOUT_SECONDS` or leave AI off. |
+| “The server took too long to answer” | The server is overloaded, or optional AI is slow | Check `/api/health?check=full`; the engine check reports its time. Lower `AI_TIMEOUT_SECONDS` (the AI then falls back to rules only sooner) or leave AI off. |
 | “Too many requests” | Rate limit reached | Raise `RATE_LIMIT_API_PER_MINUTE`; with `TRUST_PROXY=0` behind a proxy, every user shares one address. |
 | A 403 “Missing X-BriefReady header” on every action | A proxy strips custom headers, or the page is served from another origin | Let the header through; to serve the page elsewhere, list that origin in `CORS_ALLOWED_ORIGINS`. |
 | Blank page | JavaScript off or a very old browser (a message says so), or the CSP was replaced by a proxy | Run the doctor with `--url`; it checks the headers. |
