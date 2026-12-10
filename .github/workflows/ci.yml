@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Python tests (${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pip install -r requirements.txt "pytest>=8.0"
+      - name: Unit, API, corpus and JS module tests (browser suites run in their own job)
+        run: python -m pytest --ignore=tests/e2e
+      - name: Evaluation corpus
+        run: python scripts/evaluate.py
+      - name: Doctor
+        run: python -m briefready.doctor
+
+  preview-host:
+    name: Next.js preview host (typecheck, lint, build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run build
+      - run: node --test tests/js/
+
+  browser:
+    name: Browser, accessibility and jsdom tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pip install -r requirements-dev.txt
+      - run: python -m playwright install --with-deps chromium
+      - name: Install axe-core, jsdom and pdftotext for the optional suites
+        run: |
+          npm install --prefix /tmp/testdeps --no-audit --no-fund axe-core jsdom
+          sudo apt-get install -y poppler-utils
+      - run: python -m pytest
+        env:
+          NODE_PATH: /tmp/testdeps/node_modules
