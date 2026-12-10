@@ -216,7 +216,10 @@ explanations; it never makes a date Confirmed that would otherwise be Unclear.
 
 The platform that hosts the live preview only starts a Next.js server. To keep the product in Python as specified, the Next
 side is a **thin bridge**: `next.config.ts` serves `public/index.html` at `/` and adds security headers;
-`src/app/api/{analyze,answer,export,config,samples}/route.js` (plain JavaScript) pass the HTTP request to
-`python3 -m briefready.bridge` (stdin/stdout JSON), which calls the very same `api.handle`. `/api/health` is the starter’s
-route. Outside the preview, deploy `app.py` with Flask/gunicorn and ignore `src/`, `next.config.ts` and the Postgres starter files.
-The bridge never reads, logs or stores bodies. Its per-process AI rate limit is a small JS counter.
+`src/app/api/{analyze,answer,export,extract-file,email,config,samples,health}/route.js` (plain JavaScript) pass the HTTP
+request to `python3 -m briefready.bridge` (stdin/stdout JSON), which calls the very same `api.handle`. Outside the preview,
+deploy `app.py` with Flask/gunicorn and ignore `src/` and `next.config.ts`. The preview host has no database: the
+Postgres/Drizzle starter files it was created from have been removed.
+The bridge never reads, logs or stores bodies. Its AI rate limit is a small JS counter that counts every AI analysis
+(`mode` `hybrid` or `model`, or the older `use_ai`), because each request runs in a new Python process whose own limiter
+starts empty. It waits 85 seconds for Python, which is longer than the longest AI timeout (see configuration.md).
