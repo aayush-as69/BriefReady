@@ -37,7 +37,10 @@ def axe_page(browser, base_url):  # noqa: F811
     if not AXE:
         pytest.skip("axe-core is not installed (npm i axe-core, or set AXE_CORE_PATH)")
     # The app's CSP rightly refuses injected scripts; this test context bypasses it only to load axe.
-    ctx = browser.new_context(bypass_csp=True, viewport={"width": 1366, "height": 900}, permissions=["clipboard-read", "clipboard-write"])
+    # Reduced motion makes fades instant: contrast measured halfway through a dialog or toast fade is a false (and
+    # timing-dependent) violation. The app's own reduced-motion rules are part of what is scanned.
+    ctx = browser.new_context(bypass_csp=True, viewport={"width": 1366, "height": 900}, permissions=["clipboard-read", "clipboard-write"],
+                              reduced_motion="reduce")
     pg = ctx.new_page()
     pg.on("dialog", lambda d: d.accept())
     pg.base = base_url
@@ -47,9 +50,7 @@ def axe_page(browser, base_url):  # noqa: F811
 
 def violations(pg):
     pg.add_script_tag(content=AXE)
-    # Wait for open/fade animations to finish: contrast measured mid-fade is a false (and flaky) violation.
-    return pg.evaluate("""async () => (await Promise.all(document.getAnimations().filter(a => a.effect && a.effect.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => null))),
-        (await axe.run(document, {resultTypes: ['violations']})).violations)
+    return pg.evaluate("""async () => (await axe.run(document, {resultTypes: ['violations']})).violations
         .map(v => `${v.impact} ${v.id}: ${v.help} -> ${v.nodes.slice(0, 3).map(n => n.target.join(' ')).join(' | ')}`)""")
 
 
