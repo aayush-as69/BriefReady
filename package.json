@@ -2,6 +2,7 @@
   "name": "briefready-preview-host",
   "description": "Next.js preview host only: serves public/ and bridges /api/* to the Python app. The product is app.py + briefready/.",
   "private": true,
+  "license": "MIT",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
