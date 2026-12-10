@@ -131,7 +131,15 @@ def _from_docx(raw):
             xml = fh.read(MAX_DOCX_XML_BYTES + 1)
     except (zipfile.BadZipFile, RuntimeError, OSError, EOFError):
         raise FileError(400, "The Word file is damaged or password-protected.")
-    if len(xml) > MAX_DOCX_XML_BYTES or b"<!DOCTYPE" in xml[:2048] or b"<!ENTITY" in xml:
+    if len(xml) > MAX_DOCX_XML_BYTES:
+        raise FileError(413, "The Word document is too large to read. Paste the relevant part of the text instead.")
+    # Word writes document.xml as UTF-8 with no DTD. Requiring UTF-8 first means a DTD cannot hide from the check
+    # below in another encoding (UTF-16 spells "<!DOCTYPE" with zero bytes between the letters).
+    try:
+        xml.decode("utf-8")
+    except UnicodeDecodeError:
+        raise FileError(400, "The Word document has an unexpected structure and was not opened.")
+    if b"<!DOCTYPE" in xml or b"<!ENTITY" in xml:
         raise FileError(400, "The Word document has an unexpected structure and was not opened.")
     try:
         root = ElementTree.fromstring(xml)

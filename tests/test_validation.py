@@ -103,6 +103,14 @@ def test_docx_with_entity_declarations_is_refused(client):
     assert r.status_code == 400
 
 
+def test_docx_dtd_cannot_hide_in_utf16(client):
+    ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    xml = ('<?xml version="1.0" encoding="UTF-16"?><!DOCTYPE w [<!ENTITY a "x">]><w:document xmlns:w="%s"><w:body>'
+           '<w:p><w:r><w:t>&a;</w:t></w:r></w:p></w:body></w:document>' % ns).encode("utf-16")
+    r = upload(client, "sneaky.docx", docx_bytes([], members={"word/document.xml": xml}))
+    assert r.status_code == 400
+
+
 def test_docx_zip_bomb_is_refused_before_reading(client):
     huge = b"<w:document>" + b" " * (files.MAX_DOCX_XML_BYTES + 10) + b"</w:document>"
     r = upload(client, "bomb.docx", docx_bytes([], members={"word/document.xml": huge}))
