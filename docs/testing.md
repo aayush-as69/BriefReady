@@ -4,7 +4,7 @@
 pip install -r requirements-dev.txt
 python -m pytest                    # everything that can run in this environment
 python -m pytest tests/e2e          # Playwright journey (skipped automatically if Chromium cannot launch)
-node --test tests/js/                # browser-module unit tests (also run by pytest when Node is present; any Node 20+)
+node --test tests/js/*.test.mjs     # browser-module unit tests (also run by pytest when Node is present; any Node 20+)
 # draft recovery end-to-end in jsdom (also run by pytest when Node can require jsdom):
 cd /tmp && npm i jsdom && cd - && NODE_PATH=/tmp/node_modules python -m pytest tests/test_draft_recovery.py
 # accessibility scans use a local copy of axe-core (test-only; never loaded by the app or from the network):
