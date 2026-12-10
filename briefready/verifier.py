@@ -23,7 +23,7 @@ def claim_supported(claim, quote):
     """Is the claim text derivable from its quotation?
 
     Every number in the claim must appear in the quote, and at least 60% of the
-    claim's content words must appear (prefix match) in the quote.
+    claim's content words must appear in the quote (same stem; see ``_same_word``).
     """
     claim, quote = (claim or "").lower(), (quote or "").lower()
     if not claim.strip():
@@ -35,9 +35,33 @@ def claim_supported(claim, quote):
     words = [w for w in _WORD.findall(claim) if len(w) >= 3 and w not in _STOPWORDS]
     if not words:
         return True
-    q_stems = {w[:5] for w in _WORD.findall(quote)}
-    hit = sum(1 for w in words if w[:5] in q_stems)
+    q_words = {(w, _stem(w)) for w in _WORD.findall(quote)}
+    hit = sum(1 for w in words if any(_same_word(w, q) or _same_word(_stem(w), qs) for q, qs in q_words))
     return hit / len(words) >= 0.6
+
+
+_SUFFIXES = ("ments", "ment", "ings", "ing", "ions", "ion", "ers", "er", "ies", "es", "ed", "ly", "s")
+
+
+def _stem(word):
+    """Drop one common English suffix and a final "e", keeping at least four letters ("designers" -> "design",
+    "integration" and "integrate" -> "integrat")."""
+    for suf in _SUFFIXES:
+        if word.endswith(suf) and len(word) - len(suf) >= 4:
+            word = word[:-len(suf)]
+            break
+    return word[:-1] if word.endswith("e") and len(word) >= 5 else word
+
+
+def _same_word(a, b):
+    """Same stem, or one stem extends the other by a letter or two ("deliver"/"delivery", "integrat"/"integrate").
+
+    A bare five-letter prefix is not enough: "construct" and "constraint" are different words.
+    """
+    if a == b:
+        return True
+    short, long_ = (a, b) if len(a) <= len(b) else (b, a)
+    return len(short) >= 5 and long_.startswith(short) and len(short) >= 0.75 * len(long_)
 
 
 def _fail(report, kind, item, reason):

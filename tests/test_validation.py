@@ -282,3 +282,9 @@ def test_export_without_documents_marks_quotes_unverified(client):
     md = client.post("/api/export", json=body, headers=HEADERS).get_json()["content"]
     assert "Not possible: the source text was not sent" in md
     assert "Client wording: 0 " in md and "**\u2714 Client-stated" not in md and "\u2753 Awaiting confirmation" in md
+
+
+def test_hsts_is_sent_and_preflight_is_limited_to_api_paths(client):
+    assert "max-age=" in client.get("/api/health").headers["Strict-Transport-Security"]
+    assert api.handle("OPTIONS", "/api/analyze")[0] == 204
+    assert api.handle("OPTIONS", "/anything/else")[0] == 404

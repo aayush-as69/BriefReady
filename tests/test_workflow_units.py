@@ -63,6 +63,13 @@ def test_claim_supported_rules():
     assert verifier.claim_supported("5 pages", "5 pages")
     assert not verifier.claim_supported("6 pages", "5 pages")
     assert not verifier.claim_supported("Stripe payments enabled", "a website")
+    # different words that share a five-letter prefix no longer support each other
+    assert not verifier.claim_supported("construction site", "constraint on the site")
+    assert not verifier.claim_supported("integrity audit", "integration audit")
+    # inflections of the same word still do
+    assert verifier.claim_supported("website designer", "we design websites")
+    assert verifier.claim_supported("delivery date", "deliver by that date")
+    assert verifier.claim_supported("payment integration", "integrate payments")
 
 
 # ------------------------------------------------------------------- tension

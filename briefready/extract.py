@@ -26,11 +26,19 @@ def parse_number(token):
     t = token.strip().lower().replace(",", "")
     if re.fullmatch(r"\d+(?:\.\d+)?", t):
         return float(t) if "." in t else int(t)
-    parts = re.split(r"[- ]", t)
-    if parts and all(p in NUMBER_WORDS for p in parts) and len(parts) <= 2:
-        total = sum(NUMBER_WORDS[p] for p in parts)
-        return total
-    return None
+    parts = [p for p in re.split(r"[- ]+", t) if p and p != "and"]
+    if not parts or len(parts) > 4 or not all(p in NUMBER_WORDS for p in parts):
+        return None
+    # "two hundred fifty-five": hundred multiplies what came before it; other words add.
+    total, seen_hundred = 0, False
+    for p in parts:
+        if p == "hundred":
+            if seen_hundred or total >= 100:
+                return None
+            total, seen_hundred = (total or 1) * 100, True
+        else:
+            total += NUMBER_WORDS[p]
+    return total
 
 
 def _month_index(token):

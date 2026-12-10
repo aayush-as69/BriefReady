@@ -61,3 +61,11 @@ test("a second confirmation and a sign-off remove the risks; a changed text make
   r = knowledgeRisk(ctx);
   assert.deepEqual(r.flags.map((f) => f.id), ["stale-sign-off"]);
 });
+
+test("bus factor stays fast with many distinct names", () => {
+  const decisions = Array.from({ length: 300 }, (_, i) => ({ people: ["P" + i, "P" + ((i + 1) % 300), "Lead"] }));
+  const started = Date.now();
+  const r = busFactor(decisions);
+  assert.ok(Date.now() - started < 1000, "took " + (Date.now() - started) + " ms");
+  assert.ok(r.value >= 1 && r.value <= 5);
+});
