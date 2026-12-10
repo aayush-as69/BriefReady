@@ -231,3 +231,54 @@ def test_api_handle_never_raises_on_odd_inputs():
     for body in (b"", b"\x00", b"{}" * 10, "{\"text\": \"‮\"}".encode()):
         status, payload, _ = api.handle("POST", "/api/analyze", HEADERS, body)
         assert status in (200, 400, 413) and isinstance(payload, dict)
+
+
+def _raw_post(client, path, raw):
+    return client.post(path, data=raw, headers=HEADERS)
+
+
+@pytest.mark.parametrize("path", ["/api/export", "/api/analyze", "/api/email"])
+def test_lone_surrogates_are_rejected_with_400_not_500(client, path):
+    # json.dumps cannot write a lone surrogate, so the body is built by hand as a browser or script could send it.
+    raw = b'{"format": "docx", "text": "Bakery \\ud800 site", "meta": {"title": "Cafe \\udfff"}, "questions": [{"text": "a\\ud800"}]}'
+    res = _raw_post(client, path, raw)
+    assert res.status_code == 400 and "surrogate" in res.get_json()["error"]
+
+
+def test_valid_surrogate_pairs_still_export(client):
+    raw = b'{"format": "docx", "meta": {"title": "Cake \\ud83c\\udf82"}}'
+    res = _raw_post(client, "/api/export", raw)
+    assert res.status_code == 200 and res.get_json()["content_base64"]
+
+
+def test_docx_writer_strips_characters_xml_cannot_hold():
+    from briefready import docx_export
+    assert docx_export._xml_safe("a\ud800b\x01c￾d\tf") == "abcd\tf"
+    docx_export.render_docx([], meta={"title": "x\ud800y"})  # must not raise
+
+
+@pytest.mark.parametrize("payload", [
+    {"brief": {"sections": [None]}},
+    {"brief": {"sections": [{"key": "deliverables", "items": [None]}]}},
+    {"brief": {"sections": [{"key": "deliverables", "items": "nope"}]}},
+    {"brief": {"sections": "nope"}},
+    {"brief": ["nope"]},
+    {"checklist": [None]},
+    {"checklist": {"a": 1}},
+    {"questions": [None]},
+    {"questions": [1, 2]},
+    {"questions": "x"},
+])
+@pytest.mark.parametrize("fmt", ["md", "txt", "pdf", "docx"])
+def test_malformed_export_payloads_return_400(client, payload, fmt):
+    res = client.post("/api/export", json=dict(payload, format=fmt), headers=HEADERS)
+    assert res.status_code == 400 and "must be" in res.get_json()["error"]
+
+
+def test_export_without_documents_marks_quotes_unverified(client):
+    text = "We need a five page website for our bakery. Budget is about $3,000."
+    a = service.analyze(text)
+    body = {"brief": a["brief"], "checklist": a["checklist"], "questions": a["questions"], "format": "md"}
+    md = client.post("/api/export", json=body, headers=HEADERS).get_json()["content"]
+    assert "Not possible: the source text was not sent" in md
+    assert "Client wording: 0 " in md and "**\u2714 Client-stated" not in md and "\u2753 Awaiting confirmation" in md

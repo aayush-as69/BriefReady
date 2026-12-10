@@ -17,8 +17,6 @@ from urllib.parse import urlparse
 
 from . import MAX_BODY_BYTES, MAX_CHARS, __version__
 from . import ai as ai_mod
-import base64
-
 from . import answerback, brief as brief_mod, diagnostics, docx_export, email_draft, files, pdf_export, service, taxonomy
 from .samples import SAMPLES
 
@@ -191,6 +189,11 @@ def _json_body(body):
         raise ApiError(400, "Request body must be valid JSON.")
     if not isinstance(data, dict):
         raise ApiError(400, "Request body must be a JSON object.")
+    try:
+        # JSON may escape a lone UTF-16 surrogate (\ud800), which no UTF-8 output (DOCX, PDF, JSON) can hold.
+        json.dumps(data, ensure_ascii=False).encode("utf-8")
+    except UnicodeEncodeError:
+        raise ApiError(400, "Request contains invalid Unicode (an unpaired surrogate).")
     return data
 
 
@@ -287,13 +290,18 @@ def _export(data):
     section = data.get("section")
     if section is not None and section not in brief_mod.SECTION_TITLES:
         raise ApiError(400, "Unknown section.")
-    sections = brief_mod.sanitize_brief(data.get("brief"))
-    checklist = brief_mod.sanitize_checklist(data.get("checklist"))
-    questions = brief_mod.sanitize_questions(data.get("questions"))
+    try:
+        sections = brief_mod.sanitize_brief(data.get("brief"))
+        checklist = brief_mod.sanitize_checklist(data.get("checklist"))
+        questions = brief_mod.sanitize_questions(data.get("questions"))
+    except brief_mod.ExportShapeError as err:
+        raise ApiError(400, str(err))
     meta = brief_mod.sanitize_meta(data.get("meta"))
-    checked, failed = brief_mod.reverify(sections, checklist, _export_documents(data.get("documents")))
+    documents = _export_documents(data.get("documents"))
+    checked, failed = brief_mod.reverify(sections, checklist, documents)
     if checked is not None:
         meta["rechecked"] = (checked, failed)
+        meta["no_source"] = not documents
     if fmt in ("pdf", "docx"):
         if section is not None:
             raise ApiError(400, "PDF and Word exports always contain the whole brief.")
