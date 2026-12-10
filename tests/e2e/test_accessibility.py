@@ -47,7 +47,9 @@ def axe_page(browser, base_url):  # noqa: F811
 
 def violations(pg):
     pg.add_script_tag(content=AXE)
-    return pg.evaluate("""async () => (await axe.run(document, {resultTypes: ['violations']})).violations
+    # Wait for open/fade animations to finish: contrast measured mid-fade is a false (and flaky) violation.
+    return pg.evaluate("""async () => (await Promise.all(document.getAnimations().filter(a => a.effect && a.effect.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => null))),
+        (await axe.run(document, {resultTypes: ['violations']})).violations)
         .map(v => `${v.impact} ${v.id}: ${v.help} -> ${v.nodes.slice(0, 3).map(n => n.target.join(' ')).join(' | ')}`)""")
 
 
@@ -104,6 +106,7 @@ def test_axe_finds_no_violations_in_any_main_state(axe_page):
     seen["presentation"] = violations(pg)
     pg.keyboard.press("Escape")
     pg.click("#new-analysis")
+    expect(pg.locator("#dlg-confirm")).to_be_visible()
     seen["confirm dialog"] = violations(pg)
     pg.click("#dlg-confirm")
     pg.select_option("#sample-select", "contradictory")
