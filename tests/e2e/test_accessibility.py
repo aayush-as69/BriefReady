@@ -37,7 +37,10 @@ def axe_page(browser, base_url):  # noqa: F811
     if not AXE:
         pytest.skip("axe-core is not installed (npm i axe-core, or set AXE_CORE_PATH)")
     # The app's CSP rightly refuses injected scripts; this test context bypasses it only to load axe.
-    ctx = browser.new_context(bypass_csp=True, viewport={"width": 1366, "height": 900}, permissions=["clipboard-read", "clipboard-write"])
+    # Reduced motion makes fades instant: contrast measured halfway through a dialog or toast fade is a false (and
+    # timing-dependent) violation. The app's own reduced-motion rules are part of what is scanned.
+    ctx = browser.new_context(bypass_csp=True, viewport={"width": 1366, "height": 900}, permissions=["clipboard-read", "clipboard-write"],
+                              reduced_motion="reduce")
     pg = ctx.new_page()
     pg.on("dialog", lambda d: d.accept())
     pg.base = base_url
@@ -104,6 +107,7 @@ def test_axe_finds_no_violations_in_any_main_state(axe_page):
     seen["presentation"] = violations(pg)
     pg.keyboard.press("Escape")
     pg.click("#new-analysis")
+    expect(pg.locator("#dlg-confirm")).to_be_visible()
     seen["confirm dialog"] = violations(pg)
     pg.click("#dlg-confirm")
     pg.select_option("#sample-select", "contradictory")

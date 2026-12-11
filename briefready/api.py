@@ -17,8 +17,6 @@ from urllib.parse import urlparse
 
 from . import MAX_BODY_BYTES, MAX_CHARS, __version__
 from . import ai as ai_mod
-import base64
-
 from . import answerback, brief as brief_mod, diagnostics, docx_export, email_draft, files, pdf_export, service, taxonomy
 from .samples import SAMPLES
 
@@ -29,19 +27,38 @@ SECURITY_HEADERS = {
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    # Browsers ignore HSTS on plain-http responses, so local http://127.0.0.1 development is unaffected.
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
 }
+API_PATHS = ("/api/analyze", "/api/answer", "/api/export", "/api/extract-file", "/api/email", "/api/config", "/api/samples", "/api/health")
 CSRF_HEADER = "x-briefready"
 
 
 class RateLimiter:
-    """Small in-memory sliding-window limiter (per client address)."""
+    """Small in-memory sliding-window limiter (per client address).
 
-    def __init__(self, limit, window=60.0):
+    Addresses that have been quiet for a whole window are dropped once per window, and the table never holds more
+    than ``max_keys`` addresses, so many distinct clients cannot grow memory without bound.
+    """
+
+    def __init__(self, limit, window=60.0, max_keys=10000):
         self.limit, self.window, self.hits, self.lock = limit, window, {}, threading.Lock()
+        self.max_keys, self.last_sweep = max_keys, None
+
+    def _sweep(self, now):
+        self.hits = {k: v for k, v in self.hits.items() if v and now - v[-1] < self.window}
+        if len(self.hits) >= self.max_keys:  # still full of active clients: forget the least recently seen
+            keep = sorted(self.hits, key=lambda k: self.hits[k][-1], reverse=True)[: self.max_keys // 2]
+            self.hits = {k: self.hits[k] for k in keep}
+        self.last_sweep = now
 
     def allow(self, key, now=None):
         now = time.monotonic() if now is None else now
         with self.lock:
+            if self.last_sweep is None:
+                self.last_sweep = now
+            if now - self.last_sweep >= self.window or (key not in self.hits and len(self.hits) >= self.max_keys):
+                self._sweep(now)
             recent = [t for t in self.hits.get(key, []) if now - t < self.window]
             if len(recent) >= self.limit:
                 self.hits[key] = recent
@@ -191,6 +208,11 @@ def _json_body(body):
         raise ApiError(400, "Request body must be valid JSON.")
     if not isinstance(data, dict):
         raise ApiError(400, "Request body must be a JSON object.")
+    try:
+        # JSON may escape a lone UTF-16 surrogate (\ud800), which no UTF-8 output (DOCX, PDF, JSON) can hold.
+        json.dumps(data, ensure_ascii=False).encode("utf-8")
+    except UnicodeEncodeError:
+        raise ApiError(400, "Request contains invalid Unicode (an unpaired surrogate).")
     return data
 
 
@@ -287,13 +309,18 @@ def _export(data):
     section = data.get("section")
     if section is not None and section not in brief_mod.SECTION_TITLES:
         raise ApiError(400, "Unknown section.")
-    sections = brief_mod.sanitize_brief(data.get("brief"))
-    checklist = brief_mod.sanitize_checklist(data.get("checklist"))
-    questions = brief_mod.sanitize_questions(data.get("questions"))
+    try:
+        sections = brief_mod.sanitize_brief(data.get("brief"))
+        checklist = brief_mod.sanitize_checklist(data.get("checklist"))
+        questions = brief_mod.sanitize_questions(data.get("questions"))
+    except brief_mod.ExportShapeError as err:
+        raise ApiError(400, str(err))
     meta = brief_mod.sanitize_meta(data.get("meta"))
-    checked, failed = brief_mod.reverify(sections, checklist, _export_documents(data.get("documents")))
+    documents = _export_documents(data.get("documents"))
+    checked, failed = brief_mod.reverify(sections, checklist, documents)
     if checked is not None:
         meta["rechecked"] = (checked, failed)
+        meta["no_source"] = not documents
     if fmt in ("pdf", "docx"):
         if section is not None:
             raise ApiError(400, "PDF and Word exports always contain the whole brief.")
@@ -321,6 +348,8 @@ def handle(method, path, headers=None, body=b"", remote_addr="unknown"):
     path = path.rstrip("/") or "/"
     try:
         if method == "OPTIONS":
+            if path not in API_PATHS:
+                raise ApiError(404, "Not found.")
             return 204, {}, extra
         if method == "GET":
             if path == "/api/health":

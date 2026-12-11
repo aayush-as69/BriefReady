@@ -14,6 +14,7 @@ web framework. Flask (`app.py`) and the plain-JS preview bridge (`src/app/api/*`
 | `Content-Type: application/json` and a JSON object body | `415` / `400` |
 | Same-origin, or the origin listed in `CORS_ALLOWED_ORIGINS` | `403` |
 | Body of 2 MB or less | `413` |
+| Valid Unicode text (no unpaired UTF-16 surrogates such as `\ud800`) | `400` |
 | Within the per-client rate limit (`RATE_LIMIT_API_PER_MINUTE`) | `429` |
 
 Errors always look like `{"error": "A sentence you can show a person."}`, sometimes with extra fields such as `code`.
@@ -92,7 +93,8 @@ The request can hold up to 50 questions. Questions marked answered, and duplicat
 ## POST `/api/export`
 
 ```json
-{ "format": "md", "brief": { … }, "checklist": [ … ], "questions": [ … ], "meta": { "mode_label": "Rules-only" }, "section": null }
+{ "format": "md", "brief": { … }, "checklist": [ … ], "questions": [ … ], "meta": { "mode_label": "Rules-only" }, "section": null,
+  "documents": { "request": "<original request text>", "reply-1": "<first reply>" } }
 ```
 
 `format` is `md`, `txt`, `pdf` or `docx`. `section` (Markdown and plain text only) exports a single section. A brief
@@ -102,6 +104,10 @@ format returns:
 
 - **Markdown and plain text:** `{"filename", "content", "mime"}`.
 - **PDF and Word:** `{"filename", "content_base64", "mime"}`.
+- **Malformed shapes:** `brief.sections`, each section's `items`, `checklist` and `questions` must be lists of objects,
+  or the answer is `400`.
+- **Without `documents`:** nothing can be re-checked, so every quoted entry is exported as *Awaiting confirmation*,
+  never as client-stated, and the metadata block says the source text was not sent. The app always sends them.
 - **PDF containing characters outside Western European text:** `422` with `"code": "pdf_unsupported_text"` and a list of the `characters`. Use Word export, or the browser's print view, instead.
 
 ## POST `/api/extract-file`

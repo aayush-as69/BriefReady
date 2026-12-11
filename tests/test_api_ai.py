@@ -107,6 +107,19 @@ def test_rate_limiter_blocks_after_limit():
     assert rl.allow("b", 2) and rl.allow("a", 100)  # other clients and later windows are unaffected
 
 
+def test_rate_limiter_memory_stays_bounded_with_many_clients():
+    rl = api.RateLimiter(5, 60, max_keys=100)
+    for i in range(1000):
+        rl.allow("10.0.%d.%d" % (i // 256, i % 256), now=i * 0.01)
+    assert len(rl.hits) <= 100
+    rl.allow("late", now=500)  # a window later, quiet clients are swept
+    assert set(rl.hits) == {"late"}
+    # an active client keeps its count through a sweep
+    rl2 = api.RateLimiter(2, 60, max_keys=100)
+    assert rl2.allow("a", 30) and rl2.allow("a", 59)
+    assert not rl2.allow("a", 61)  # the sweep at 61 s keeps a's recent hits
+
+
 def test_ai_endpoint_is_rate_limited(client, monkeypatch):
     monkeypatch.setattr(api, "AI_LIMITER", api.RateLimiter(2, 60))
     codes = [post(client, "/api/analyze", {"text": REQUEST, "use_ai": True}).status_code for _ in range(4)]

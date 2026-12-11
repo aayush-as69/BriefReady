@@ -110,17 +110,32 @@ def _s(value, limit=600):
     return str(value if value is not None else "")[:limit]
 
 
+class ExportShapeError(ValueError):
+    """A client-supplied export payload has the wrong shape (the API answers 400)."""
+
+
+def _list_of_dicts(value, name, limit):
+    """``value`` as a list of at most ``limit`` dicts; None means empty. Anything else is a shape error."""
+    if value is None:
+        return []
+    if not isinstance(value, list) or not all(isinstance(v, dict) for v in value[:limit]):
+        raise ExportShapeError("'%s' must be a list of objects." % name)
+    return value[:limit]
+
+
 def sanitize_brief(brief):
     """Whitelist and clamp a client-supplied brief before formatting."""
     clean = []
     seen = set()
-    for sec in (brief or {}).get("sections", [])[:20]:
+    if brief is not None and not isinstance(brief, dict):
+        raise ExportShapeError("'brief' must be an object.")
+    for sec in _list_of_dicts((brief or {}).get("sections"), "brief.sections", 20):
         key = sec.get("key")
         if key not in SECTION_TITLES or key in seen:
             continue
         seen.add(key)
         items = []
-        for it in (sec.get("items") or [])[:200]:
+        for it in _list_of_dicts(sec.get("items"), "brief.sections[].items", 200):
             label = it.get("label") if it.get("label") in LABEL_TAG_MD else "user"
             items.append({
                 "text": _s(it.get("text")), "label": label, "source": "user" if label == "user" else "extracted",
@@ -156,7 +171,7 @@ def signoff_line(it):
 
 def sanitize_checklist(checklist):
     out = []
-    for it in (checklist or [])[:100]:
+    for it in _list_of_dicts(checklist, "checklist", 100):
         out.append({
             "name": _s(it.get("name"), 300), "description": _s(it.get("description"), 600),
             "quote": _s(it.get("quote")) if it.get("quote") else None,
@@ -169,7 +184,7 @@ def sanitize_checklist(checklist):
 
 def sanitize_questions(questions):
     out = []
-    for q in (questions or [])[:60]:
+    for q in _list_of_dicts(questions, "questions", 60):
         prio = q.get("priority") if q.get("priority") in taxonomy.PRIORITIES else "medium"
         group = q.get("group") if q.get("group") in QUESTION_GROUP_TITLES else None
         out.append({"text": _s(q.get("text"), 500), "priority": prio, "group": group})
@@ -194,13 +209,15 @@ def reverify(brief_sections, checklist, documents):
     The browser holds the brief, so an export must not take its word that a quotation is the
     client's. An entry whose quotation is not found at its offsets keeps its text but is marked
     ``unverified`` and is never shown as client-stated. Returns the number of entries checked and
-    the number that failed. Without documents nothing can be checked and the counts are ``None``.
+    the number that failed. Without documents nothing can be checked, so every quoted entry is
+    marked ``unverified``; the counts are ``None`` only when there is nothing quoted to check.
     """
-    if not documents:
-        return None, None
     checked = failed = 0
     rows = [it for sec in brief_sections for it in sec["items"] if it["label"] in ("confirmed", "reply", "unclear", "tension")]
     rows += [it for it in checklist if it["source"] != "user"]
+    if not any(it.get("quote") for it in rows):
+        return None, None
+    documents = documents or {}
     for it in rows:
         if not it.get("quote"):
             continue
@@ -251,7 +268,8 @@ def meta_rows(meta, brief_sections):
         rows.append(("Quotes verified in the app", meta["verified_quotes"]))
     if meta.get("rechecked") is not None:
         checked, failed = meta["rechecked"]
-        rows.append(("Quotes re-checked for this export", "%d of %d found in the source" % (checked - failed, checked)))
+        rows.append(("Quotes re-checked for this export", "Not possible: the source text was not sent" if meta.get("no_source")
+                     else "%d of %d found in the source" % (checked - failed, checked)))
     rows.append(("Analysis", meta.get("mode_label") or "Rules-only mode"))
     if meta.get("open_questions") is not None:
         rows.append(("Open questions", str(meta["open_questions"])))

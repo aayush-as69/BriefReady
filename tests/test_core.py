@@ -76,6 +76,13 @@ def test_number_parsing_digits_words_and_suffixes():
     assert extract.parse_number("twenty-five") == 25
     assert extract.parse_number("two") == 2
     assert extract.parse_number("banana") is None
+    # hundreds multiply instead of adding ("one hundred" used to give 101)
+    assert extract.parse_number("one hundred") == 100
+    assert extract.parse_number("two hundred") == 200
+    assert extract.parse_number("hundred") == 100
+    assert extract.parse_number("three hundred and twenty-five") == 325
+    assert extract.parse_number("hundred hundred") is None
+    assert extract.parse_number("one two three four five") is None
     assert [n["value"] for n in extract.find_numbers("We need 5 pages, ten posts and 2k users")] == [5, 10, 2000]
 
 

@@ -9,7 +9,15 @@ const AI_LIMIT = Number(process.env.RATE_LIMIT_AI_PER_MINUTE || 6);
 const aiHits = new Map();
 
 // Only AI-enabled analysis calls are counted here; the Python side has its own limiter
-// for the Flask deployment. (A spawned process cannot keep state between calls.)
+// for the Flask deployment. (A spawned process cannot keep state between calls, so the
+// Python limiter cannot protect the preview host.)
+const AI_MODES = new Set(["hybrid", "model"]);
+// Must stay above the Python AI timeout (at most 75 s) and below the browser's 90 s.
+const CHILD_TIMEOUT_MS = 85000;
+
+export function usesAI(data) {
+  return !!data && typeof data === "object" && (AI_MODES.has(data.mode) || (data.mode == null && !!data.use_ai));
+}
 function aiAllowed(ip) {
   const now = Date.now();
   const recent = (aiHits.get(ip) || []).filter((t) => now - t < 60000);
@@ -33,7 +41,7 @@ function callPython(payload) {
     const timer = setTimeout(() => {
       child.kill("SIGKILL");
       reject(new Error("timeout"));
-    }, 40000);
+    }, CHILD_TIMEOUT_MS);
     child.stdout.on("data", (chunk) => {
       out += chunk;
     });
@@ -67,7 +75,7 @@ export async function handle(request) {
 
   if (request.method === "POST" && url.pathname === "/api/analyze") {
     try {
-      if (JSON.parse(body).use_ai === true && !aiAllowed(ip)) {
+      if (usesAI(JSON.parse(body)) && !aiAllowed(ip)) {
         return Response.json(
           { error: "Too many AI requests. Please wait a minute and try again, or use rules-only mode." },
           { status: 429 },

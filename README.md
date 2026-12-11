@@ -152,3 +152,7 @@ starter that hosts the live preview. BriefReady doesn't depend on it; see
 BriefReady reads English only and uses rules. If it misses a phrasing, the item shows up as Missing; it is never
 falsely marked Confirmed. Accuracy is measured on synthetic test cases only, which says nothing about real-world
 accuracy. Browser tests run in Chromium. For the full list, see [docs/limitations.md](docs/limitations.md).
+
+## License
+
+MIT. See [LICENSE](LICENSE).

@@ -11,7 +11,7 @@ priority over `.env`. Never commit a real API key.
 | `ANTHROPIC_API_KEY` | Turns on the two optional AI modes (suggestions and live-model extraction). The key stays on the server and is never sent to the browser. | not set, so rules only |
 | `ANTHROPIC_MODEL` | The Claude model used by both AI modes | `claude-opus-5-5` |
 | `AI_EFFORT` | How hard the model thinks: `low`, `medium`, `high`, `xhigh` or `max` | `medium` |
-| `AI_TIMEOUT_SECONDS` | How long to wait for the AI before falling back to rules only | `60` |
+| `AI_TIMEOUT_SECONDS` | How long to wait for the AI before falling back to rules only, from 1 to 75 seconds (a larger value is capped at 75) | `45` |
 | `RATE_LIMIT_AI_PER_MINUTE` | AI analyses allowed per client per minute | `6` |
 | `RATE_LIMIT_API_PER_MINUTE` | API calls allowed per client per minute | `120` |
 | `CORS_ALLOWED_ORIGINS` | Comma-separated list of browser origins that may call the API from another site | empty, so same-origin only |
@@ -31,8 +31,15 @@ These are constants in the code, not settings. Each one has a reason.
 | API request body | 2 MB | `briefready/__init__.py` (`MAX_BODY_BYTES`) |
 | Uploaded file | 1 MB; for `.docx`, 5 MB of uncompressed XML and at most 2,000 zip entries | `briefready/files.py` |
 | Questions in one email | 30 in the email (50 accepted per request) | `briefready/email_draft.py`, `api.py` |
-| Items accepted from the AI | 40 | `briefready/ai.py` |
+| Items accepted from the AI | 60 | `briefready/ai.py` (`MAX_ITEMS`) |
 | Browser request timeout | 30 s, or 90 s for an AI analysis | `public/js/api.js`, `public/js/main.js` |
+| Preview-host bridge timeout | 85 s | `src/lib/bridge.js` |
+| Gunicorn worker timeout | 100 s | `Dockerfile`, `Procfile`, `render.yaml` |
+
+The timeouts form one chain, and each outer layer waits longer than the one inside it: AI call (at most 75 s) <
+preview bridge (85 s) < browser (90 s) < gunicorn worker (100 s). A slow AI call therefore ends inside the server,
+which answers with the rules-only result, instead of being cut off by a worker restart or a browser abort. If you run
+gunicorn with your own command line, keep `--timeout` above `AI_TIMEOUT_SECONDS`.
 
 ## Checking a configuration
 

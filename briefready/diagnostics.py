@@ -19,7 +19,16 @@ SELF_TEST_TEXT = "I need a 5-page website for my bakery by 10 March 2027. Budget
 SELF_TEST_EXPECT = {"confirmed": ["website", "5-page", "10 March 2027", "$2,000"], "unclear": ["modern"]}
 
 _INT_VARS = {"RATE_LIMIT_AI_PER_MINUTE": (6, 1, 10000), "RATE_LIMIT_API_PER_MINUTE": (120, 1, 100000), "PORT": (5000, 1, 65535)}
-_FLOAT_VARS = {"AI_TIMEOUT_SECONDS": (25.0, 1.0, 300.0)}
+# The AI timeout is one link in a chain; each outer layer must wait longer than the one inside it, or a slow AI
+# call is killed before BriefReady can fall back to rules only:
+#   AI call (AI_TIMEOUT_SECONDS, at most AI_TIMEOUT_MAX) < Next preview bridge (85 s, src/lib/bridge.js)
+#   < browser (90 s, public/js/main.js) < gunicorn worker (--timeout 100: Dockerfile, Procfile, render.yaml).
+# tests/test_diagnostics.py checks the order.
+AI_TIMEOUT_DEFAULT = 45.0
+AI_TIMEOUT_MAX = 75.0
+_FLOAT_VARS = {"AI_TIMEOUT_SECONDS": (AI_TIMEOUT_DEFAULT, 1.0, AI_TIMEOUT_MAX)}
+# Models this release was built and checked against. Another model may work but is reported by the doctor.
+KNOWN_MODELS = ("claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2", "claude-opus-5", "claude-sonnet-5", "claude-haiku-5-5")
 
 
 def env_int(name, default):
@@ -35,6 +44,11 @@ def env_float(name, default):
         return float(os.environ.get(name, "").strip() or default)
     except ValueError:
         return default
+
+
+def ai_timeout():
+    """Seconds to wait for the AI, kept inside the timeout chain above whatever the setting says."""
+    return min(max(env_float("AI_TIMEOUT_SECONDS", AI_TIMEOUT_DEFAULT), 1.0), AI_TIMEOUT_MAX)
 
 
 def config_problems(environ=None):
@@ -64,6 +78,13 @@ def config_problems(environ=None):
     key = (env.get("ANTHROPIC_API_KEY") or "").strip()
     if key and len(key) < 20:
         out.append(("warn", "ANTHROPIC_API_KEY", "is set but looks too short to be a real key."))
+    model = (env.get("ANTHROPIC_MODEL") or "").strip()
+    if model and model not in KNOWN_MODELS:
+        out.append(("warn", "ANTHROPIC_MODEL", "is “%s”, which this release was not tested with; if the API rejects it, "
+                    "every AI analysis falls back to rules only. Tested: %s." % (model[:40], ", ".join(KNOWN_MODELS))))
+    effort = (env.get("AI_EFFORT") or "").strip()
+    if effort and effort not in ("low", "medium", "high", "xhigh", "max"):
+        out.append(("warn", "AI_EFFORT", "is “%s”; expected low, medium, high, xhigh or max. medium is used instead." % effort[:20]))
     return out
 
 

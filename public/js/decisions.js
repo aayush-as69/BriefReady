@@ -83,10 +83,15 @@ function docRank(doc) {
 }
 
 // Smallest number of people whose absence would leave more than half the decisions with no source at all.
+// The search tries groups of up to 4 people drawn from the BUS_FACTOR_CANDIDATES people who source the most
+// decisions, so it stays fast (at most a few thousand groups) however many names a project collects.
+export const BUS_FACTOR_CANDIDATES = 12;
 export function busFactor(decisions) {
   const total = decisions.length;
   if (!total) return { value: null, people: [] };
-  const names = [...new Set(decisions.flatMap((d) => d.people))];
+  const counts = new Map();
+  decisions.forEach((d) => new Set(d.people).forEach((p) => counts.set(p, (counts.get(p) || 0) + 1)));
+  const names = [...counts.keys()].sort((a, b) => counts.get(b) - counts.get(a)).slice(0, BUS_FACTOR_CANDIDATES);
   const orphanedBy = (gone) => decisions.filter((d) => d.people.every((p) => gone.has(p))).length;
   const subsets = (k, start = 0, acc = []) => {
     if (acc.length === k) return [acc];

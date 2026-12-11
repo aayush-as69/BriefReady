@@ -73,8 +73,8 @@ def _run(text, bold=False, italic=False, color=None):
 
 
 def _xml_safe(text):
-    # XML 1.0 cannot hold most control characters; tabs and new lines stay.
-    return "".join(c for c in str(text) if c in "\t\n" or ord(c) >= 32)
+    # XML 1.0 cannot hold most control characters, lone surrogates or U+FFFE/U+FFFF; tabs and new lines stay.
+    return "".join(c for c in str(text) if c in "\t\n" or (ord(c) >= 32 and not 0xD800 <= ord(c) <= 0xDFFF and c not in "\ufffe\uffff"))
 
 
 def _p(runs, style=None):
