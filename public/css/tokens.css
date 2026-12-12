@@ -16,57 +16,63 @@
   --font-serif: "Newsreader", "Iowan Old Style", Georgia, "Times New Roman", serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* Type scale (1.125 minor second steps around a 14px interface base). */
-  --text-2xs: 0.6875rem;  /* 11 – overline labels only */
-  --text-xs: 0.75rem;     /* 12 */
-  --text-sm: 0.8125rem;   /* 13 */
-  --text-base: 0.875rem;  /* 14 – interface default */
-  --text-md: 1rem;        /* 16 – documents, client text */
-  --text-lg: 1.125rem;    /* 18 */
-  --text-xl: 1.375rem;    /* 22 */
-  --text-2xl: 1.75rem;    /* 28 */
-  --text-3xl: 2.25rem;    /* 36 */
-  --text-4xl: 3rem;       /* 48 – presentation only */
-  --leading-tight: 1.2;
+  /* Interface, annotation and reading sizes stay relative to the user's preferences. */
+  --text-2xs: .75rem;
+  --text-xs: .8125rem;
+  --text-sm: .875rem;
+  --text-base: .9375rem;
+  --text-md: 1rem;
+  --text-lg: 1.1875rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 2.125rem;
+  --text-3xl: 2.625rem;
+  --text-4xl: 3rem;
+  --leading-tight: 1.16;
   --leading-snug: 1.4;
-  --leading: 1.55;
-  --tracking-caps: 0.06em;
+  --leading: 1.52;
+  --tracking-caps: .075em;
+  --display-tracking: -.038em;
+  --label: 500 var(--text-2xs)/1.4 var(--font-mono);
 
-  /* Neutral foundation: warm paper, white work surfaces, charcoal ink. */
-  --bg: #f5f3ee;
-  --bg-sunken: #edeae3;
-  --surface: #ffffff;
-  --surface-2: #faf9f6;
-  --surface-hover: #f3f1ec;
-  --ink: #1c1d1c;
-  --ink-2: #393d3f;
-  --muted: #5b6266;          /* 5.9:1 on white, 5.3:1 on --bg */
-  --faint: #6c7174;          /* secondary numbers and icons; 4.5:1 or better on --bg and --surface */
-  --line: #e4e0d7;
-  --line-strong: #cfc9bd;
+  /* Page, manuscript, margin and ink. */
+  --bg: #f7f7f2;
+  --bg-sunken: #eaece6;
+  --surface: #fff;
+  --surface-2: #fafbf8;
+  --surface-hover: #f0f4ef;
+  --ink: #172420;
+  --ink-2: #34433e;
+  --muted: #535f5b;
+  --faint: #606c67;
+  --line: #dcdfd8;
+  --line-strong: #bcc5bd;
+  --control-line: #899791;
+  --binding: #103d38;
+  --binding-alt: #1e514a;
+  --binding-ink: #f6fcf7;
+  --binding-muted: #bfd6cf;
+  --binding-rule: #40635e;
+  --marker: #bcedcb;
 
-  /* Accent: deep teal taken from the logo. Interactive and "yours" (edited) states. */
-  --accent: #17606f;
-  --accent-hover: #114d59;
-  --accent-ink: #0e4550;
-  --accent-soft: #e6f0f1;
-  --accent-line: #b8d4d8;
-  --on-accent: #ffffff;
+  --accent: #075951;
+  --accent-hover: #054941;
+  --accent-ink: #093f3a;
+  --accent-soft: #e2f1eb;
+  --accent-line: #9cc5b8;
+  --on-accent: #fff;
 
-  /* Status colours. Each has ink (text, ≥4.5:1 on its soft tint), soft (fill) and line (border). */
-  --confirmed: #2e6a45;  --confirmed-soft: #e8f1ea;  --confirmed-line: #b9d6c2;
-  --unclear: #855508;    --unclear-soft: #fbf1dc;    --unclear-line: #e8cf98;
-  --missing: #9a3a29;    --missing-soft: #f8ebe7;    --missing-line: #e4bfb5;
-  --conflict: #773c6a;   --conflict-soft: #f4eaf1;   --conflict-line: #dcc0d4;
-  --user: #3b5687;       --user-soft: #eaeef6;       --user-line: #c2cde2;
-  --danger: #a3362b;     --danger-soft: #f8e9e6;
+  /* Labels, tints and rule colours are separate so that the status text stays legible. */
+  --confirmed: #126241; --confirmed-soft: #e4f4e9; --confirmed-line: #a6d5b6;
+  --unclear: #85500a; --unclear-soft: #fff1d3; --unclear-line: #e6be69;
+  --missing: #a33434; --missing-soft: #ffedeb; --missing-line: #ebafab;
+  --conflict: #863e32; --conflict-soft: #fcf0e8; --conflict-line: #e6b7a1;
+  --user: #365881; --user-soft: #ecf2fc; --user-line: #bdcee6;
+  --danger: #a7312b; --danger-soft: var(--missing-soft);
   --success: var(--confirmed);
   --warning: var(--unclear);
-
-  /* Source highlights. */
-  --hl-confirmed: #dcebdf;
-  --hl-unclear: #f8e6bd;
-  --hl-selected: #c4e0e4;
+  --hl-confirmed: #c6ebd1;
+  --hl-unclear: #ffe3a0;
+  --hl-selected: #c1e5df;
 
   /* Spacing: 4px base. */
   --space-1: 4px;
@@ -84,12 +90,13 @@
   --border: 1px solid var(--line);
   --border-strong: 1px solid var(--line-strong);
   --radius-xs: 3px;
-  --radius-sm: 4px;
-  --radius: 6px;
-  --radius-lg: 10px;
+  --radius-sm: 5px;
+  --radius: 7px;
+  --radius-lg: 9px;
   --radius-full: 999px;
 
   /* Elevation: only for things that float above the page. */
+  --paper-shadow: 0 2px 4px #132b2210, 0 12px 28px -16px #19312938;
   --shadow-1: 0 1px 2px rgba(31, 27, 20, 0.06);
   --shadow-2: 0 1px 2px rgba(31, 27, 20, 0.05), 0 4px 12px -4px rgba(31, 27, 20, 0.12);
   --shadow-3: 0 2px 4px rgba(31, 27, 20, 0.06), 0 20px 48px -12px rgba(31, 27, 20, 0.28);
@@ -98,12 +105,12 @@
   /* Motion: short and functional. Turned off entirely under prefers-reduced-motion. */
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --dur-fast: 110ms;
+  --dur-fast: 130ms;
   --dur: 170ms;
-  --dur-slow: 260ms;
+  --dur-slow: 225ms;
 
   /* Layout. */
-  --appbar-h: 52px;
+  --appbar-h: 60px;
   --sidebar-w: 216px;
   --rail-w: 404px;
   --content-max: 880px;

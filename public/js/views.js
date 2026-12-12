@@ -45,7 +45,7 @@ export function renderStatus() {
       stat("missing", c.missing, "Missing", "Never mentioned", filterTo("missing")),
       stat("conflict", open, "Conflicts", conflicts && open !== conflicts ? `${conflicts - open} handled` : "Worth discussing",
         () => document.getElementById("sec-tensions")?.scrollIntoView({ block: "start" }))),
-    total ? bar : null);
+    ...(total ? [bar] : []));
 
   let note = a.mode_note;
   if (a.privacy && (a.privacy.emails_detected || a.privacy.phones_detected)) {
@@ -54,8 +54,8 @@ export function renderStatus() {
   $("#mode-note").textContent = note;
   const dropped = (a.model_report && a.model_report.rejected) || [];
   $("#warnings").replaceChildren(...(a.warnings || []).map((w) => h("p", { class: "warning" }, icon("alert"), w)),
-    dropped.length ? h("details", { class: "model-dropped" }, h("summary", null, `Show the ${plural(dropped.length, "dropped proposal")}`),
-      h("ul", null, ...dropped.map((d) => h("li", null, h("q", null, d.quote || "(no quote)"), " ", h("span", { class: "hint" }, d.reason))))) : null);
+    ...(dropped.length ? [h("details", { class: "model-dropped" }, h("summary", null, `Show the ${plural(dropped.length, "dropped proposal")}`),
+      h("ul", null, ...dropped.map((d) => h("li", null, h("q", null, d.quote || "(no quote)"), " ", h("span", { class: "hint" }, d.reason)))))] : []));
   renderNextAction();
 }
 
