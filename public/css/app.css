@@ -188,7 +188,7 @@ mark.hl-selected { background: var(--hl-selected); box-shadow: 0 0 0 2px var(--a
 .is-unclear .insp-quote { border-left-color: var(--unclear); }
 .is-tension .insp-quote { border-left-color: var(--conflict); }
 .insp-quote blockquote { font-family: var(--font-serif); font-size: var(--text-lg); line-height: 1.45; }
-.insp-quote figcaption { margin-top: 7px; font: var(--label); color: var(--muted); font-variant-numeric: tabular-nums; }
+.insp-quote figcaption { margin-top: 7px; font: 400 var(--text-xs)/1.45 var(--font-sans); color: var(--muted); font-variant-numeric: tabular-nums; }
 .insp-pair { display: grid; gap: var(--space-2); }
 .tbc { padding: var(--space-3) var(--space-4); font-weight: 500; color: var(--missing); background: var(--missing-soft); border: 1px dashed var(--missing-line); border-radius: var(--radius); }
 .insp-facts { display: grid; gap: var(--space-3); }
@@ -488,7 +488,9 @@ button.item-main:hover { background: var(--surface-hover); }
 .history-list { display: grid; gap: 0; margin: var(--space-4) 0 0; border: var(--border); border-radius: var(--radius); background: var(--surface); }
 .history-item { display: grid; min-width: 0; gap: var(--space-3); padding: var(--space-4) var(--space-5); border-bottom: var(--border); }
 .history-item:last-child { border-bottom: 0; }
-.tl-time, .audit-table time, .ev-meta, .na-label, .counter { font: var(--label); }
+.tl-time, .audit-table time, .na-label, .counter { font: var(--label); }
+.ev-meta { font: 400 var(--text-xs)/1.45 var(--font-sans); }
+.ev-meta .nowrap { white-space: nowrap; }
 .tl-change del { text-decoration-thickness: 1px; }
 .tl-change ins { background: var(--confirmed-soft); padding-inline: 3px; }
 .timeline .tl-dot { box-shadow: 0 0 0 3px var(--surface); }

@@ -70,7 +70,7 @@
   --danger: #a7312b; --danger-soft: var(--missing-soft);
   --success: var(--confirmed);
   --warning: var(--unclear);
-  --hl-confirmed: #c6ebd1;
+  --hl-confirmed: #dcf0e2;
   --hl-unclear: #ffe3a0;
   --hl-selected: #c1e5df;
 

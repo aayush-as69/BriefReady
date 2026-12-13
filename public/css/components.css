@@ -74,7 +74,7 @@ kbd { display: inline-block; min-width: 1.6em; padding: 0 5px; font-family: var(
 .btn-danger-ghost:hover:not(:disabled) { background: var(--danger-soft); border-color: transparent; }
 .btn-danger { color: #fff; background: var(--danger); border-color: var(--danger); }
 .btn-danger:hover:not(:disabled) { background: #8a2c23; border-color: #8a2c23; color: #fff; }
-.btn-sm { min-height: 32px; padding: 0 10px; font-size: var(--text-sm); gap: 5px; }
+.btn-sm { min-height: 32px; padding: 0 9px; white-space: nowrap; flex: none; font-size: var(--text-sm); gap: 5px; }
 .btn-lg { min-height: 45px; padding: 0 21px; font-size: var(--text-md); }
 .btn-block { width: 100%; }
 .btn-icon { width: 32px; min-height: 32px; padding: 0; }
@@ -172,9 +172,9 @@ input[type="checkbox"] { width: 17px; height: 17px; margin: 0; accent-color: var
 .pill-mode.fallback { color: var(--unclear); border-color: var(--unclear-line); background: var(--unclear-soft); }
 
 /* ---------------------------------------------------------------- segmented filters (chips) */
-.segmented { display: inline-flex; flex-wrap: wrap; gap: 3px; padding: 3px; background: var(--bg-sunken); border-radius: var(--radius); }
+.segmented { display: inline-flex; flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: thin; gap: 2px; padding: 3px; background: var(--bg-sunken); border-radius: var(--radius); }
 .chip {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px;
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 9px; white-space: nowrap; flex: none;
   font-size: var(--text-sm); font-weight: 500; color: var(--muted);
   background: transparent; border: 1px solid transparent; border-radius: var(--radius-sm);
   transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);

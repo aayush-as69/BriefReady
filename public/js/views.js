@@ -194,7 +194,7 @@ export function renderTensions() {
         h("strong", { class: "conflict-title" }, t.title),
         h("span", { class: "sev sev-" + (high ? "high" : "med") }, `Severity: ${high ? "High" : "Medium"}`)),
       h("div", { class: "ev-pair" }, t.evidence.map((e, i) => h("button", { type: "button", class: "ev-btn", onclick: () => { selectTension(t); reveal(); } },
-        h("span", { class: "ev-meta" }, `Statement ${i + 1} · chars ${e.start}–${e.end} · quote verified`), h("span", { class: "quote" }, "“" + e.quote + "”")))),
+        h("span", { class: "ev-meta" }, `Statement ${i + 1} · chars ${e.start}–${e.end} · `, h("span", { class: "nowrap" }, "quote verified")), h("span", { class: "quote" }, "“" + e.quote + "”")))),
       h("dl", { class: "conflict-facts" },
         h("div", null, h("dt", null, "Why they may conflict"), h("dd", null, t.why)),
         h("div", null, h("dt", null, "Potential impact"), h("dd", null, IMPACT[high ? "contradiction" : "potential"])),
