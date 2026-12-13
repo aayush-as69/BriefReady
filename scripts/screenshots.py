@@ -72,7 +72,7 @@ with sync_playwright() as p:
     page.click("#btn-sample-reply")
     page.click("#btn-apply-reply")
     page.wait_for_selector("#btn-confirm-reply")
-    shot(page, "07-answer-back.png")
+    shot(page, "07-answer-back.png", "#reply-preview")
     page.click("#btn-confirm-reply")
     page.wait_for_selector("#changes-list .change")
     page.wait_for_timeout(5000)  # let the confirmation toast fade

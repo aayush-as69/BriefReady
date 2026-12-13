@@ -3,125 +3,188 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BriefReady — From vague message to honest brief</title>
-<meta name="description" content="Paste a client request. BriefReady separates what was said, what is vague and what is missing, with an exact quotation behind every confirmed point.">
-<link rel="icon" type="image/png" href="/img/favicon.png">
+<meta name="theme-color" content="#f7f7f2">
+<title>BriefReady — From client message to project brief</title>
+<meta name="description" content="Turn client messages into project requirements. Verify the wording, resolve open questions and keep a record of every correction.">
+<link rel="icon" type="image/svg+xml" href="/img/folio.svg">
 <link rel="preload" href="/fonts/newsreader-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/tokens.css">
 <link rel="stylesheet" href="/css/components.css">
 <link rel="stylesheet" href="/css/landing.css">
+<script src="/js/landing.js" defer></script>
 </head>
 <body class="landing">
 <a class="skip-link" href="#main">Skip to content</a>
-<header class="l-bar">
-  <a class="l-brand" href="/"><img src="/img/briefready-mark.png" alt="" width="28" height="29"><span>BriefReady</span></a>
-  <nav class="l-nav" aria-label="Page">
-    <a href="#demo">Try it</a>
-    <a href="#how">How it works</a>
-    <a href="#privacy">Privacy</a>
-  </nav>
-  <a class="btn btn-primary" href="/app">Open the workspace</a>
+<header class="masthead">
+  <div class="wrap mast">
+    <a class="wordmark" href="/"><img src="/img/folio.svg" alt="" width="28" height="30"><span>BriefReady</span></a>
+    <button type="button" class="btn btn-icon btn-ghost" id="nav-toggle" aria-expanded="false" aria-controls="nav-links" aria-label="Menu">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+    </button>
+    <nav id="nav-links" aria-label="Main">
+      <a href="#demo">Live demo</a>
+      <a href="#how">How it works</a>
+      <a href="#answer-back">Answer-Back</a>
+      <a href="#privacy">Privacy</a>
+    </nav>
+    <a class="btn btn-primary" href="/app">Open workspace <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
+  </div>
 </header>
-
-<main id="main" class="l-main">
-  <section class="l-hero">
-    <div class="l-hero-copy">
-      <p class="eyebrow">For freelancers and small studios</p>
-      <h1>From a vague client message to a brief you can <em>stand behind.</em></h1>
-      <p class="l-lead">Paste the email or chat message exactly as you received it. BriefReady separates what the client clearly said, what is vague and what nobody decided. Every confirmed point carries the client’s own words, checked character by character.</p>
-      <div class="l-cta">
-        <a class="btn btn-primary btn-lg" href="/app">Start a brief</a>
-        <a class="btn btn-secondary btn-lg" href="#demo">Try a sample first</a>
-      </div>
-      <p class="hint">No account. Works without AI. The server does not store your text.</p>
+<main id="main">
+  <section class="wrap hero" aria-labelledby="hero-heading">
+    <h1 id="hero-heading">A vague request is <span>not a <em>project brief.<svg viewBox="0 0 340 20" preserveAspectRatio="none" aria-hidden="true"><path d="M2 16Q120 -3 337 10Q140 5 3 19Z"/><path d="M32 17Q190 2 314 12Q172 7 32 18Z"/></svg></em></span></h1>
+    <p>Every requirement is tied to the client’s exact words, checked character by character. Anything vague or missing becomes a question to ask.</p>
+    <div class="cta">
+      <a class="btn btn-lg btn-primary" href="/app">Create a brief <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+      <a class="btn btn-lg btn-secondary" href="#demo"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5zM14 3v5h5M9 12h6M9 16h4"/></svg> Explore a sample</a>
     </div>
-    <figure class="l-specimen" aria-label="Example of an analysed message">
-      <blockquote class="l-msg">“I need a <mark class="hl-unclear">modern</mark> website for my bakery with a <mark class="hl-confirmed">contact form</mark>. Budget is <mark class="hl-confirmed">$2,000</mark>, <mark class="hl-unclear">ASAP</mark>.”</blockquote>
-      <ul class="l-rows">
-        <li><span class="badge badge-confirmed">Confirmed</span><span class="l-q">“contact form”</span><span class="meta">chars 45–57 · verified</span></li>
-        <li><span class="badge badge-confirmed">Confirmed</span><span class="l-q">“$2,000”</span><span class="meta">chars 69–75 · verified</span></li>
-        <li><span class="badge badge-unclear">Unclear</span><span class="l-q">“modern”</span><span class="meta">Ask which styles they like</span></li>
-        <li><span class="badge badge-unclear">Unclear</span><span class="l-q">“ASAP”</span><span class="meta">Ask for an actual date</span></li>
-        <li><span class="badge badge-missing">Missing</span><span class="l-q l-noquote">Number of pages</span><span class="meta">No quote, on purpose</span></li>
-      </ul>
-      <figcaption class="meta">Illustration. The live demo below runs the real engine.</figcaption>
+    <figure class="proof" aria-label="Annotated example of a client request">
+      <div class="board">
+        <div class="sheet message">
+          <div class="sheet-heading">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4.5" width="20" height="15" rx="2"/><path d="m3 6 9 7 9-7"/></svg>
+            Client message
+            <span class="folio">01 / 02</span>
+          </div>
+          <blockquote>
+            <p>Hi Alex,</p>
+            <p>We need a <mark data-quote="style">modern</mark> online store with <mark data-quote="pay">Stripe payments</mark>. We’d like to launch <mark data-quote="date">quickly</mark> and have a <mark data-quote="cost">flexible budget</mark>.</p>
+            <p>Thanks,<br>Maya</p>
+          </blockquote>
+        </div>
+        <svg class="threads" viewBox="0 0 120 320" preserveAspectRatio="none" aria-hidden="true">
+          <g data-wire="pay"><path d="M0 155C54 155 55 87 120 87"/><circle cx="1" cy="155" r="3.5"/><circle cx="119" cy="87" r="3.5"/></g>
+          <g data-wire="style"><path d="M0 118C46 118 70 136 120 136"/><circle cx="1" cy="118" r="3.5"/><circle cx="119" cy="136" r="3.5"/></g>
+          <g data-wire="date"><path d="M0 182C40 182 76 185 120 185"/><circle cx="1" cy="182" r="3.5"/><circle cx="119" cy="185" r="3.5"/></g>
+          <g data-wire="cost"><path d="M0 212C54 212 60 234 120 234"/><circle cx="1" cy="212" r="3.5"/><circle cx="119" cy="234" r="3.5"/></g>
+        </svg>
+        <div class="sheet findings">
+          <div class="sheet-heading"><img src="/img/folio.svg" width="18" height="19" alt="">Selected findings<span class="folio">02 / 02</span></div>
+          <ul role="list" class="proof-index">
+            <li><button data-finding="pay" aria-pressed="false"><span class="state good"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg> Confirmed</span> Stripe payments</button></li>
+            <li><button data-finding="style" aria-pressed="false"><span class="state vague"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2.25Q12 12 12 13.5M12 17h.01"/></svg> Unclear</span> What does “modern” mean?</button></li>
+            <li><button data-finding="date" aria-pressed="false"><span class="state vague"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2.25Q12 12 12 13.5M12 17h.01"/></svg> Unclear</span> When should the store launch?</button></li>
+            <li><button data-finding="cost" aria-pressed="false"><span class="state vague"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2.25Q12 12 12 13.5M12 17h.01"/></svg> Unclear</span> Is there a spending limit?</button></li>
+            <li><button data-finding="missing" aria-pressed="false"><span class="state absent"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="3 4"/><path d="M9 12h6"/></svg> Missing</span> Acceptance criteria</button></li>
+          </ul>
+        </div>
+      </div>
+      <figcaption><span>Annotated example</span><span id="proof-note" role="status">Select a finding to trace it back to the message.</span></figcaption>
     </figure>
   </section>
 
-  <section class="l-section" id="demo" aria-labelledby="demo-title">
-    <div class="l-head">
-      <p class="eyebrow">Live demo</p>
-      <h2 id="demo-title">Try it on a real message</h2>
-      <p class="l-sub">Pick a sample or paste your own. This uses the same rules engine as the workspace, without AI.</p>
+  <section id="demo" class="wrap chapter" aria-labelledby="demo-title">
+    <div class="spread">
+      <div><div class="eyebrow">Live demo</div><h2 id="demo-title">How soon is <em>“quickly”?</em></h2></div>
+      <p>To a client, it might mean Friday. To you, it might mean next month. Before you commit, check the scope, budget and acceptance criteria. See where expectations conflict and which details you’d be guessing.</p>
     </div>
-    <div class="l-demo">
-      <div class="l-demo-in">
-        <div class="segmented" role="group" aria-label="Sample messages">
-          <button type="button" class="chip" data-s="I need a modern website for my bakery with a contact form. Budget is $2,000, ASAP.">Bakery website</button>
-          <button type="button" class="chip" data-s="We want a simple app with advanced AI features, user accounts, and payments. Must launch in 2 weeks. Budget around $500.">Simple app, big scope</button>
-          <button type="button" class="chip" data-s="Design a logo for my coffee shop. Please make it one page only, but also include 6 pages of brand guidelines.">Contradictory logo brief</button>
+    <div class="demo-desk">
+      <div class="compose">
+        <label for="demo-text">Try a client message</label>
+        <div class="samples" role="group" aria-label="Sample messages">
+          <button class="chip" data-s="I need a modern website for my bakery with a contact form. Budget is $2,000, ASAP.">Bakery website</button>
+          <button class="chip" data-s="We want a simple app with advanced AI features, user accounts, and payments. Must launch in 2 weeks. Budget around $500.">Mobile app</button>
+          <button class="chip" data-s="Design a logo for my coffee shop. Please make it one page only, but also include 6 pages of brand guidelines.">Logo brief</button>
         </div>
-        <label for="demo-text" class="sr-only">Client message</label>
-        <textarea id="demo-text" class="textarea textarea-doc" rows="6" maxlength="5000" placeholder="Paste a client message…"></textarea>
-        <div class="l-cta">
-          <button type="button" id="demo-run" class="btn btn-primary">Analyse this message</button>
-          <a class="btn btn-ghost" href="/app">Open the full workspace</a>
-        </div>
-        <p class="field-error" id="demo-err" role="alert" hidden></p>
+        <textarea class="textarea" rows="5" maxlength="5000" placeholder="Paste a client message…" id="demo-text" aria-describedby="demo-help demo-err"></textarea>
+        <p class="error" role="alert" id="demo-err" hidden></p>
+        <button class="btn btn-primary" id="demo-run">Analyse this message</button>
+        <p class="hint" id="demo-help">The server checks the text in memory using rules only. This demo stays separate from your workspace.</p>
       </div>
-      <div class="l-demo-out" id="demo-out" aria-live="polite"><p class="hint">Results appear here: what was confirmed, what is vague, what is missing, and any conflicts.</p></div>
+      <div class="analysis-preview">
+        <h3>Analysis preview</h3>
+        <div id="demo-out" aria-live="polite" aria-atomic="true"><p class="hint">Choose a sample or paste your message.</p></div>
+      </div>
     </div>
   </section>
 
-  <section class="l-section" id="how" aria-labelledby="how-title">
-    <div class="l-head">
-      <p class="eyebrow">How it works</p>
-      <h2 id="how-title">Four steps, each one traceable</h2>
+  <section class="wrap chapter" id="how" aria-labelledby="how-title">
+    <div class="eyebrow">How it works</div>
+    <h2 id="how-title">Follow one brief <em>from start to finish.</em></h2>
+    <div class="walk">
+      <div class="steps">
+        <details name="workflow" open>
+          <summary><span>01</span>Capture the request</summary>
+          <p>Paste the client’s exact words or upload a text, Markdown, email or Word file. Review the text before analysis.</p>
+          <figure><img src="/img/workflow/01.webp" alt="Client message for a fashion store with Shopify, Stripe and PayPal checkout." width="760" height="400" loading="lazy"><figcaption>Workspace excerpt · E-commerce platform</figcaption></figure>
+        </details>
+        <details name="workflow">
+          <summary><span>02</span>Verify the requirements</summary>
+          <p>Select a requirement in the evidence inspector to check the original quotation and its exact position in the message.</p>
+          <figure><img src="/img/workflow/02.webp" alt="The evidence inspector showing the word advanced and its exact character offsets." width="760" height="400" loading="lazy"><figcaption>Workspace excerpt · E-commerce platform</figcaption></figure>
+        </details>
+        <details name="workflow">
+          <summary><span>03</span>Find gaps and conflicts</summary>
+          <p>A shop with 200 products by tomorrow deserves a second look. Compare both statements before deciding what belongs in scope.</p>
+          <figure><img src="/img/workflow/03.webp" alt="The conflicts panel compares tomorrow with the request for an advanced store." width="760" height="400" loading="lazy"><figcaption>Workspace excerpt · E-commerce platform</figcaption></figure>
+        </details>
+        <details name="workflow">
+          <summary><span>04</span>Ask the right questions</summary>
+          <p>Start with critical decisions. Reorder and edit questions, then copy the ones you need into a clarification email.</p>
+          <figure><img src="/img/workflow/04.webp" alt="Questions for the client, grouped by priority with selection and editing controls." width="760" height="400" loading="lazy"><figcaption>Workspace excerpt · E-commerce platform</figcaption></figure>
+        </details>
+        <details name="workflow">
+          <summary><span>05</span>Review answers and edits</summary>
+          <p>Review replies, edit the brief and record named sign-offs. Your edits stay distinct from the client’s wording.</p>
+          <figure><img src="/img/workflow/05.webp" alt="An applied correction from tomorrow to May 20 with both sources preserved." width="760" height="400" loading="lazy"><figcaption>Workspace excerpt · E-commerce platform</figcaption></figure>
+        </details>
+        <details name="workflow">
+          <summary><span>06</span>Export or present</summary>
+          <p>Download a PDF, Word document, Markdown or plain text. Walk the client through the brief in presentation mode.</p>
+          <figure><img src="/img/workflow/06.webp" alt="The cover slide of the e-commerce brief, with agreed items and open questions." width="760" height="400" loading="lazy"><figcaption>Workspace excerpt · E-commerce platform</figcaption></figure>
+        </details>
+      </div>
     </div>
-    <ol class="l-steps">
-      <li><span class="l-step-n">01</span><h3>Paste or upload</h3><p>A message, a .txt, .md, .eml or .docx file, up to 20,000 characters.</p></li>
-      <li><span class="l-step-n">02</span><h3>Read the analysis</h3><p>Deliverables, dates, budgets and vague words are found, and each quotation is checked against the original text.</p></li>
-      <li><span class="l-step-n">03</span><h3>Ask the right questions</h3><p>Open decisions become grouped, prioritised questions and a clarification email you can edit.</p></li>
-      <li><span class="l-step-n">04</span><h3>Review the reply</h3><p>Paste the client’s answer. You see each proposed change with its quotation before anything in the brief changes.</p></li>
-    </ol>
+  </section>
+  <section class="answer" id="answer-back" aria-labelledby="answer-title">
+    <div class="wrap spread">
+      <div>
+        <div class="eyebrow">Answer-Back</div>
+        <h2 id="answer-title">The deadline moved.<br><em>Keep the receipt.</em></h2>
+        <p>Paste the client’s reply and compare the proposed change with the original wording. You decide when to apply it.</p>
+        <p>The decision timeline keeps both dates. Check the requirement history for earlier versions, see who a decision depends on in Knowledge risk, or download the audit log.</p>
+      </div>
+      <div class="sheet revision">
+        <div class="sheet-heading">Deadline correction <span class="folio">Example</span></div>
+        <dl>
+          <dt>Original request</dt><dd>“Deadline is May 10.”</dd>
+          <dt>Client reply</dt><dd>“Actually, the deadline is <mark>May 20</mark>, not May 10.”</dd>
+        </dl>
+        <div class="diff"><span class="eyebrow">Proposed update</span><div><del>May 10</del> → <ins>May 20</ins></div></div>
+        <div class="decision">
+          <span role="status" id="decision-state">Current deadline <strong>May 10</strong></span>
+          <button class="btn btn-primary" id="apply-example">Apply example</button>
+        </div>
+      </div>
+    </div>
   </section>
 
-  <section class="l-section" aria-labelledby="labels-title">
-    <div class="l-head">
-      <p class="eyebrow">The rules</p>
-      <h2 id="labels-title">Four labels. No guessing.</h2>
+  <section class="wrap spread chapter privacy" id="privacy" aria-labelledby="privacy-title">
+    <div>
+      <div class="eyebrow">Privacy &amp; verification</div>
+      <h2 id="privacy-title">Where do your<br><em>client’s words go?</em></h2>
+      <a href="https://github.com/aayush-as69/BriefReady/blob/main/docs/privacy.md">Read the privacy guide ↗</a>
     </div>
-    <dl class="l-labels">
-      <div><dt><span class="badge badge-confirmed">Confirmed</span></dt><dd>Explicit and specific, backed by an exact quotation with its character positions.</dd></div>
-      <div><dt><span class="badge badge-unclear">Unclear</span></dt><dd>Mentioned but undefined, such as “modern”, “soon” or “simple”. It stays unclear until the client says more.</dd></div>
-      <div><dt><span class="badge badge-missing">Missing</span></dt><dd>An important decision the message never mentions. It becomes a question, never an invented quote.</dd></div>
-      <div><dt><span class="badge badge-tension">Conflict</span></dt><dd>Two statements that cannot both hold, such as “one page” and “6 pages”, shown side by side.</dd></div>
-    </dl>
-  </section>
-
-  <section class="l-section" id="privacy" aria-labelledby="privacy-title">
-    <div class="l-head">
-      <p class="eyebrow">Privacy</p>
-      <h2 id="privacy-title">Your client’s message stays yours</h2>
-    </div>
-    <div class="l-facts">
-      <div><h3>Not stored on the server</h3><p>Text is analysed in memory and never written to disk. There is no account and no database.</p></div>
-      <div><h3>Drafts only if you ask</h3><p>Draft recovery is off by default. If you turn it on, the draft is kept in this browser’s storage, unencrypted, and you can clear it at any time.</p></div>
-      <div><h3>AI is optional</h3><p>Everything works with rules alone. If AI is enabled, any output whose quotation fails verification is rejected.</p></div>
-      <div><h3>No trackers</h3><p>No third-party scripts, fonts or analytics, and a strict content security policy on every page.</p></div>
+    <div>
+      <details open><summary>Do I need an account or an API key?</summary><p>No. The built-in rules run on the BriefReady server without an account, a database or an API key.</p></details>
+      <details><summary>Does BriefReady keep a copy?</summary><p>The server processes messages and uploads in memory. By default, your work lives in the current tab. You can opt into draft recovery on this browser. Saved drafts are unencrypted, so avoid shared devices and clear your drafts when you’re done.</p></details>
+      <details><summary>How does quote verification work?</summary><p>BriefReady checks a quotation against the source text at the specified character positions. Missing information stays unquoted. A match verifies the words. You still decide whether the interpretation is right.</p></details>
+      <details><summary>What happens if I choose AI assistance?</summary><p>AI is optional. On a configured server, choosing a Claude mode sends the message to Anthropic after masking email addresses and phone numbers. Other identifying details may remain. A proposed quotation must pass the same text check.</p></details>
     </div>
   </section>
-
-  <section class="l-close">
-    <h2>Stop guessing what the client meant.</h2>
-    <a class="btn btn-primary btn-lg" href="/app">Open BriefReady</a>
+  <section class="close">
+    <h2>Start with clarity. <em>Build with confidence.</em></h2>
+    <a class="btn btn-lg btn-primary" href="/app">Create a brief <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
   </section>
 </main>
-<footer class="l-foot">
-  <span class="l-brand l-brand-sm"><img src="/img/briefready-mark.png" alt="" width="20" height="21"><span>BriefReady</span></span>
-  <span class="meta">Requests are not stored by the server.</span>
+<footer class="wrap mast">
+  <a class="wordmark" href="/"><img src="/img/folio.svg" alt="" width="28" height="30"><span>BriefReady</span></a>
+  <nav aria-label="Resources">
+    <a href="https://github.com/aayush-as69/BriefReady/blob/main/docs/user-guide.md">User guide</a>
+    <a href="https://github.com/aayush-as69/BriefReady/blob/main/docs/privacy.md">Privacy</a>
+    <a href="https://github.com/aayush-as69/BriefReady">GitHub ↗</a>
+  </nav>
 </footer>
-<script src="/js/landing.js" defer></script>
 </body>
 </html>

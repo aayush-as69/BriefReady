@@ -1,88 +1,71 @@
-# Design system
+# BriefReady design system
 
-BriefReady is a working document, not a marketing page. The interface should feel like an editor's desk: warm paper,
-white sheets, charcoal ink, and colour only where it carries meaning. All values live in
-[`public/css/tokens.css`](../public/css/tokens.css); components are in `components.css` and page layout in `app.css`.
-Nothing is built: the CSS files are served as they are.
+The workspace pairs a working document with the evidence behind it. The landing page shows the same relationship between a client message and the findings beside it. Both use the same fonts, colour roles and interaction states.
 
-## Principles
+## Where to make changes
 
-1. **Colour means status.** Green, amber, red, purple and blue each name one state. Nothing is coloured for decoration, and every state also has a text label and an icon, so colour is never the only signal.
-2. **The client's words look different from ours.** Quotations and the brief are set in a serif (Newsreader); the interface is in IBM Plex Sans; character positions and counts are in Plex Mono or tabular numerals.
-3. **Only real data.** No placeholder charts, sample metrics or decorative illustrations. A number on screen is a count of something in the current brief.
-4. **Quiet by default.** Thin rules instead of heavy cards, one accent colour (deep teal) for actions and the current place.
-
-## Colour
-
-| Token | Value | Use |
-|---|---|---|
-| `--bg` | `#f5f3ee` | Page background |
-| `--surface` | `#ffffff` | Documents, panels, inputs |
-| `--ink` | `#1c1d1c` | Text |
-| `--muted` | `#5b6266` | Secondary text (5.3:1 on `--bg`, 5.9:1 on white) |
-| `--faint` | `#6c7174` | Counts and minor labels (4.5:1 or better on `--bg` and `--surface`) |
-| `--accent` | `#17606f` | Primary actions, current view, focus ring |
-| `--confirmed` | `#2e6a45` | Confirmed, client wording |
-| `--unclear` | `#855508` | Unclear, unresolved |
-| `--missing` | `#9a3a29` | Missing; also errors |
-| `--conflict` | `#773c6a` | Conflicts and items needing review |
-| `--user` | `#3b5687` | Added by you, awaiting confirmation |
-
-Each status has a `-soft` background and a `-line` border variant. Text contrast is checked by axe in the test suite
-(`tests/e2e/test_accessibility.py`), in every main state and at phone width.
-
-## Type
-
-| Token | Size | Use |
-|---|---|---|
-| `--text-2xs` | 11px | Overline labels (uppercase, tracked) |
-| `--text-sm` | 13px | Metadata, hints |
-| `--text-base` | 14px | Interface default |
-| `--text-md` | 16px | Client text, brief entries |
-| `--text-xl` – `--text-3xl` | 22–36px | View titles (serif) |
-| `--text-4xl` | 48px | Presentation only |
-
-Fonts are self-hosted WOFF2 files in `public/fonts/` (SIL Open Font License, included), so the strict content security
-policy (`font-src 'self'`) holds and no request leaves the server.
-
-## Spacing, shape and motion
-
-- Spacing follows a 4px scale (`--space-1` … `--space-16`).
-- Radii are small (`--radius-xs` 3px to `--radius-lg` 10px). Shadows are used only for floating things: menus, dialogs, the toast, the evidence drawer.
-- Motion is short (`--dur-fast` 110ms, `--dur` 170ms, `--dur-slow` 260ms) and only shows a change of state: a drawer opening, a toast arriving, a switch moving. With `prefers-reduced-motion: reduce`, every transition and animation is turned off.
-
-## Components
-
-| Component | Classes | Notes |
-|---|---|---|
-| Button | `.btn` + `-primary`, `-secondary`, `-ghost`, `-danger`, `-sm`, `-lg`, `-icon` | Icon-only buttons always have `aria-label` and a tooltip (`data-tip`) |
-| Status badge | `.badge-confirmed`, `-unclear`, `-missing`, `-tension`, `-user`, `-edited` | Icon + text |
-| Priority badge | `.badge-critical`, `-high`, `-medium`, `-low` | |
-| Segmented filter | `.segmented` > `.chip[aria-pressed]` | Counts in `.chip-n` |
-| Switch | `label.switch` > `input[role=switch]` + `.switch-track` | A real checkbox underneath |
-| Menu | `.menu` | Arrow keys, Escape and outside click (`bindMenu` in `ui.js`) |
-| Dialog | `.dialog-backdrop` > `.dialog` | Focus is trapped and returned; the page behind is inert (`openDialog`, `confirmDialog`) |
-| Toast | `#toast` | `role=status`, polite |
-| Timeline | `ol.timeline` > `.tl-item.tl-client` / `.tl-you` / `.tl-analysis` | Who made each change, in words |
-| Empty state | `.empty` | Says what will appear and how |
-
-DOM is built with `h()` in `public/js/dom.js`, which only ever creates text nodes, never HTML from strings.
-
-## Layout
-
-The workspace is a three-column grid: sidebar (216px), main column (up to 880px of content) and the evidence rail
-(404px). Breakpoints:
-
-| Width | Change |
+| File | Responsibility |
 |---|---|
-| < 1600px | Brief outline hidden |
-| < 1280px | Evidence rail becomes a drawer (the **Evidence** button, or `e`) |
-| < 900px | Sidebar becomes a horizontal step bar |
-| < 640px | Header wraps; the evidence panel opens as a bottom sheet; rows stack |
+| [tokens.css](../public/css/tokens.css) | Local font faces, semantic colours, sizes, spacing, borders, elevation, motion and panel dimensions |
+| [components.css](../public/css/components.css) | Shared controls, labels, tables, tooltips, switches, status announcements, focus indicators and reduced motion |
+| [app.css](../public/css/app.css) | Workspace shell, evidence, brief, questions, replies, history, presentation and print |
+| [landing.css](../public/css/landing.css) | Landing page, annotated example, live analysis and walkthrough |
 
-The app is tested for horizontal overflow at 320px.
+Flask serves these files directly. Load tokens before components, then add the page stylesheet. Reuse a semantic token for a new component. Change a shared token only when the corresponding state should change throughout the product.
 
-## Logo
+## Paper and ink
 
-The mark (a teal magnifier with a check) is in `public/img/briefready-mark.png`, the favicon in `public/img/favicon.png`,
-and an RGB copy for PDF and Word exports in `briefready/assets/mark-rgb.png`.
+| Token | Value | Meaning |
+|---|---|---|
+| `--bg` | `#f7f7f2` | Page background |
+| `--surface` | `#ffffff` | Documents, panels and fields |
+| `--ink` | `#172420` | Headings, client quotations and body text |
+| `--muted` | `#535f5b` | Explanations |
+| `--faint` | `#606c67` | Secondary metadata |
+| `--line` | `#dcdfd8` | Rules between entries |
+| `--accent` | `#075951` | Primary action, focus, source selection |
+| `--binding` | `#103d38` | Navigation rail, meeting cover and Answer-Back example |
+| `--marker` | `#bcedcb` | Current position and primary action on dark surfaces |
+| `--confirmed` | `#126241` | Stated by the client |
+| `--unclear` | `#85500a` | A phrase needs clarification |
+| `--missing` | `#a33434` | An absent decision or retracted item |
+| `--conflict` | `#863e32` | Statements to compare |
+| `--user` | `#365881` | A team addition awaiting confirmation |
+
+Pair status names with their soft fill and line tokens. Preserve the visible wording of every status. The selected requirement has an edge marker and corresponding outline in the source. Keep a missing decision unquoted. An edit, a client quotation and a recorded sign-off are three distinct things.
+
+## Type and spacing
+
+Use Newsreader for document titles, quotations and long-form editing. Use IBM Plex Sans for navigation and controls. Reserve IBM Plex Mono for source positions, step numbers and compact labels. The WOFF2 files and SIL Open Font License texts are in [public/fonts](../public/fonts). All requests stay on the current origin.
+
+| Token | Default size | Typical use |
+|---|---|---|
+| `--text-2xs`, `--text-xs` | 12, 13 px | Labels, counts and offsets |
+| `--text-sm`, `--text-base` | 14, 15 px | Hints and interface text |
+| `--text-md`, `--text-lg` | 16, 19 px | Reading and editing |
+| `--text-xl`, `--text-2xl`, `--text-3xl` | 24, 34, 42 px | Section, view and document headings |
+
+The scale is relative to the browser’s base font size. Use a 4 px spacing unit. Group text and icons with 4–8 px gaps, give rows 12–16 px insets and separate document sections by 24–40 px. The radius scale is 3, 5, 7 and 9 px. Use fine rules between related rows, paper elevation for document surfaces and stronger shadows for overlays.
+
+## Interaction patterns
+
+| Element | Pattern |
+|---|---|
+| Actions | Combine `.btn` with `.btn-primary`, `.btn-secondary`, `.btn-ghost` or `.btn-danger`. Give icon controls an accessible name even when a label is hidden. |
+| Forms | Use a visible label and associated hint. Keep error messages in the live region. The switch wraps a native checkbox. |
+| Requirements | Use `.item.selected` and `mark.hl-selected` together. Keep the source text and offsets intact. |
+| Review | Keep previous wording muted, pending changes amber and applied updates green. Include the change type and both quotations. |
+| Filters and tabs | Retain button or tab semantics, counts, pressed or selected state and the active underline. |
+| Tables | Preserve captions and header scope. Keep wide audit data in the labelled, focusable `.table-wrap` region. |
+| Dialogs and menus | Reuse the existing handlers in `ui.js`. Keep Escape, focus transfer, keyboard movement and focus return. |
+| Feedback | Announce progress, errors and confirmations. Suppress the trailing workspace toast in a client presentation. |
+| Motion | Use the 130, 170 and 225 ms durations for feedback, selection and overlays. Shared reduced-motion rules disable transitions and animation. |
+| Landing page | Annotated example findings are toggle buttons. The live demo requests rules-only analysis. The walkthrough pairs native disclosure controls with lazy-loaded workspace excerpts. |
+
+## Responsive layout
+
+The shell retains the 216 px navigation rail, up to 880 px of main content, and the 404 px evidence rail. The editor shows its outline from 1600 px. Below 1280 px, evidence opens in a drawer. At 1080 px and below, intake guidance follows the form. At 900 px and below, navigation becomes a horizontal strip. At 640 px and below, the app header wraps and evidence opens as a bottom sheet. The landing example stacks independently at 730 px.
+
+## Identity
+
+[The screen mark](../public/img/folio.svg) combines a B with a quotation and underline. The header, favicon and presentation use this small SVG. Existing export graphics and document generation remain unchanged. See the [visual review](visual-overhaul.md) for validation and preview instructions.

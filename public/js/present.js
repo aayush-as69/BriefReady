@@ -103,7 +103,7 @@ function slideView(s, n, total) {
     body.push(h("ol", { class: "p-steps" }, s.steps.map((t) => h("li", null, t))));
   }
   return h("section", { class: `p-slide p-${s.kind}`, "aria-roledescription": "slide", "aria-label": `${n} of ${total}: ${s.title}` },
-    s.kind === "cover" ? h("img", { class: "p-logo", src: "/img/briefready-mark.png", alt: "", width: "56", height: "58" }) : null,
+    s.kind === "cover" ? h("img", { class: "p-logo", src: "/img/folio.svg", alt: "", width: "56", height: "58" }) : null,
     s.kicker ? h("p", { class: "p-section" }, s.kicker) : null,
     h("h2", { class: "p-title", tabindex: "-1" }, s.title), ...body);
 }
@@ -145,7 +145,7 @@ export function openPresentation() {
   const btn = (cls, label, fn, attrs = {}) => h("button", Object.assign({ type: "button", class: "btn " + cls, onclick: fn }, attrs), label);
   const overlay = h("div", { id: "presentation", class: "presentation", role: "dialog", "aria-modal": "true", "aria-label": "Client presentation" },
     h("div", { class: "p-top" },
-      h("span", { class: "p-brand" }, h("img", { src: "/img/briefready-mark.png", alt: "", width: "22", height: "23" }), "BriefReady"),
+      h("span", { class: "p-brand" }, h("img", { src: "/img/folio.svg", alt: "", width: "22", height: "23" }), "BriefReady"),
       h("span", { class: "p-count", role: "status" }),
       h("span", { class: "p-spacer" }),
       btn("btn-ghost p-sources", "Show the client’s words", () => {
