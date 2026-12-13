@@ -29,8 +29,10 @@ issues for vulnerabilities.
 - Rate limits are per process and keyed by client address (use a shared store behind multiple workers).
 - Anyone can call the API (there are no accounts); abuse protection is limited to size and rate limits.
 - The browser keeps the session in memory; anyone with access to the open tab sees it. Client content is written to
-  localStorage only if the user turns on draft recovery (off by default; not encrypted; cleared when turned off). The
-  only other localStorage entry is which brief sections are collapsed (a UI preference, no client content).
+  localStorage only if the user turns on saving (off by default; not encrypted). With saving on, localStorage holds the
+  consent flag, the recovery draft, the project library (one entry per project plus an index, including sign-offs and
+  the audit log) and the user's own name; turning saving off deletes all of it. Collapsed brief sections are kept in
+  memory only.
 - When the optional AI is used, masked request text is processed by Anthropic under its terms.
 - Regex-based engines can be slow on pathological inputs; the 20,000-character cap bounds this, and the test suite runs
   adversarial inputs at the limit.

@@ -41,6 +41,9 @@ cd /tmp && npm i jsdom axe-core && cd - && NODE_PATH=/tmp/node_modules python -m
 | `tests/js/decisions.test.mjs` (via `tests/test_js_units.py`) | Senders, sources (messages, your rewrites, active sign-offs), timeline order and who decided, bus factor, every knowledge-risk flag, and stale sign-offs |
 | `tests/e2e/test_workspace.py` | The redesigned workspace: view routing from the sidebar and `g`+key shortcuts, the shortcuts dialog and `/` search; the save indicator never claims a save that did not happen; per-requirement history keeps user edits and client changes apart and never labels a user edit as client-approved; one Undo reverts a whole reply and Redo reapplies it; question groups, keyboard reordering, “Mark answered” and “Answered in client reply 1”; conflicts resolved and undone; the evidence inspector explains a selected item |
 | `tests/e2e/jsdom_smoke.cjs` | The main journey against the real front-end code in jsdom (no browser needed): validation, over-limit input, double submit, tracing, tensions, brief edit/undo, export, reply, change log, XSS. Shares `jsdom_harness.cjs` with the draft journey |
+| `tests/e2e/test_visual_workflow.py` | The redesigned landing page: the annotated example, the live demo calling the real `/api/analyze` (rules only, custom text sent only on request) and the reversible revision illustration; the narrow navigation menu and history at 360, 390 and 768 px with no horizontal scrolling |
+| `tests/test_vercel.py` | Vercel deployment: `vercel.json` builds only the Flask app (not the Next.js preview files), the function bundle keeps `public/`, and the app runs from that bundle with no database |
+| `tests/js/bridge.test.mjs` (via `tests/test_js_units.py`) | The preview-host bridge counts `hybrid` and `model` analyses as AI calls for its rate limit, and does not count rules mode or malformed bodies |
 
 ## Critical acceptance checks
 
@@ -187,10 +190,16 @@ cd /tmp && npm i jsdom axe-core && cd - && NODE_PATH=/tmp/node_modules python -m
 - The golden corpus is **synthetic**. It is a repeatable regression benchmark of designed behaviour, not evidence of real-world
   accuracy. Measuring that requires real, consented client messages and human-labelled ground truth.
 - The live Anthropic API is not called by the test suite; AI behaviour is tested with fake transports that return valid, fabricated and malformed output. `scripts/evaluate_model.py --live` is the live run, and its report says which kind of run produced it.
-- Colour contrast was chosen against WCAG AA ratios by design, but no automated contrast scanner (axe/Lighthouse) was run.
+- Colour contrast is checked by the axe-core scans in `tests/e2e/test_accessibility.py` (WCAG A/AA rules) for the states listed above; no Lighthouse audit is part of the suite.
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs on every push to `main` and every pull request: the Python suite (3.11 and 3.13) with
-the evaluation corpus and the doctor; typecheck, lint, build and `node --test` for the preview host; and a browser job
-that installs Chromium, axe-core, jsdom and pdftotext so the suites skipped locally run there too.
+[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs on every push to `main` and on pull requests:
+
+| Job | What it runs |
+|---|---|
+| Python tests (3.11 and 3.13) | `python -m pytest --ignore=tests/e2e`, `python scripts/evaluate.py`, `python -m briefready.doctor` |
+| Next.js preview host | `npm ci`, `npm run typecheck`, `npm run lint`, `npm run build`, `node --test tests/js/*.test.mjs` |
+| Browser, accessibility and jsdom tests | `pip install -r requirements-dev.txt`, Playwright Chromium, axe-core and jsdom on `NODE_PATH`, `pdftotext`, then the full `python -m pytest` |
+
+The browser job installs Chromium, axe-core, jsdom and `pdftotext`, so the suites that skip themselves locally run there.

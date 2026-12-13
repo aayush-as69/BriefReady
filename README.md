@@ -6,8 +6,10 @@
 
 Every fact is tied to the client's own words. Anything vague or undecided stays open, and comes with a question to ask.
 
+[![CI](https://github.com/aayush-as69/BriefReady/actions/workflows/ci.yml/badge.svg)](https://github.com/aayush-as69/BriefReady/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-17606f)](LICENSE)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-17606f)
-![Flask](https://img.shields.io/badge/backend-Flask-17606f)
+![Flask 3](https://img.shields.io/badge/backend-Flask%203-17606f)
 ![Vanilla JS](https://img.shields.io/badge/frontend-vanilla%20JS%2C%20no%20build-17606f)
 ![No API key needed](https://img.shields.io/badge/API%20key-not%20required-16a34a)
 
@@ -16,6 +18,24 @@ Every fact is tied to the client's own words. Anything vague or undecided stays 
 <img src="docs/screenshots/03-analysis.png" alt="BriefReady analysing an e-commerce request, with the evidence inspector explaining an unclear term and the client's words highlighted" width="900">
 
 </div>
+
+## Contents
+
+- [Why](#why)
+- [Quick start](#quick-start)
+- [How it works](#how-it-works)
+- [Features](#features)
+- [Tech stack](#tech-stack)
+- [Configuration](#configuration)
+- [HTTP API](#http-api)
+- [Testing and CI](#testing-and-ci)
+- [Deployment](#deployment)
+- [Project structure](#project-structure)
+- [Privacy by design](#privacy-by-design)
+- [Documentation](#documentation)
+- [Honest limits](#honest-limits)
+- [Contributing](#contributing)
+- [License](#license)
 
 ## Why
 
@@ -31,16 +51,21 @@ gaps with plausible guesses. BriefReady does the opposite and sorts everything i
 
 ## Quick start
 
+**Prerequisites:** Python 3.11 or later. Nothing else is required.
+
 ```bash
 git clone https://github.com/aayush-as69/BriefReady.git && cd BriefReady
-python3 -m venv .venv && source .venv/bin/activate
+python3 -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-python app.py                      # open http://127.0.0.1:5000
+python app.py
 ```
 
-You don't need an API key, a database or Docker. Choose a sample request, or paste your own, and press **Analyse request**.
+Open <http://127.0.0.1:5000> for the landing page (with a live demo of the analysis), or go straight to the workspace
+at <http://127.0.0.1:5000/app>. Choose a sample request, or paste your own, and press **Analyse request**.
 
-To check your setup, run `python -m briefready.doctor`. It reports anything that's wrong and how to fix it.
+You don't need an API key, a database or Docker. To check your setup, run `python -m briefready.doctor`: it reports
+anything that's wrong and how to fix it. Optional settings go in a `.env` file (copy [`.env.example`](.env.example));
+see [Configuration](#configuration).
 
 ## How it works
 
@@ -61,6 +86,9 @@ flowchart LR
 2. **Verify.** A separate verifier checks that every quotation appears in the text at its stated position. Items that fail are downgraded or dropped, and an item is never upgraded.
 3. **Ask.** Missing and unclear decisions become prioritised client questions. Requirements that conflict are shown next to each other.
 4. **Close the loop.** Paste the client's reply. Answers are verified against the reply and update only the decisions they answer. Every change is logged.
+
+The server is stateless: the browser holds the session and sends what each call needs. For modules, the data model and
+the verifier rules, see [docs/architecture.md](docs/architecture.md).
 
 ## Features
 
@@ -109,6 +137,133 @@ See the **[user guide](docs/user-guide.md)** for a walkthrough with screenshots.
 |---|---|---|
 | <img src="docs/screenshots/05-brief.png" alt="Editable project brief"> | <img src="docs/screenshots/07-answer-back.png" alt="Reviewing a client reply before it is applied"> | <img src="docs/screenshots/09-present.png" alt="Client presentation cover slide"> |
 
+## Tech stack
+
+| Layer | Technology |
+|---|---|
+| Analysis engine | Python 3.11+, standard library only (`briefready/`) |
+| Web server | Flask 3 (`app.py`), gunicorn in production |
+| Front end | HTML, CSS and plain JavaScript ES modules in `public/`, no framework and no build step |
+| Exports | PDF and Word files written by BriefReady's own code (`pdf_export.py`, `docx_export.py`), no extra dependencies |
+| Optional AI | Anthropic Messages API, called from the server only (`briefready/ai.py`), default model `claude-opus-5-5` |
+| Tests | pytest 8, Playwright (Chromium), Node's built-in test runner, jsdom and axe-core for the optional suites |
+| Preview host (optional) | Next.js 16.4 / React 19.2 bridge in `src/`, used only by the hosted preview; see [architecture](docs/architecture.md#preview-host-why-a-nextjs-folder-exists) |
+
+## Configuration
+
+Every setting is optional, and BriefReady works fully with none of them set. Copy `.env.example` to `.env` (which
+`app.py` reads) or set real environment variables, which take priority. Never commit a real API key.
+
+| Variable | Purpose | Default |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | Turns on the two optional AI modes. Stays on the server. | not set (rules only) |
+| `ANTHROPIC_MODEL` | Claude model used by both AI modes | `claude-opus-5-5` |
+| `AI_EFFORT` | `low`, `medium`, `high`, `xhigh` or `max` | `medium` |
+| `AI_TIMEOUT_SECONDS` | Seconds before a slow AI call falls back to rules only (1 to 75) | `45` |
+| `RATE_LIMIT_AI_PER_MINUTE` | AI analyses per client per minute | `6` |
+| `RATE_LIMIT_API_PER_MINUTE` | API calls per client per minute | `120` |
+| `CORS_ALLOWED_ORIGINS` | Comma-separated origins allowed to call the API cross-origin | empty (same-origin only) |
+| `TRUST_PROXY` | `1` only behind a reverse proxy you control | `0` |
+| `HOST`, `PORT` | Address and port for `python app.py` | `127.0.0.1`, `5000` |
+
+Built-in limits (20,000 characters per text, 2 MB request body, 1 MB uploads) and the timeout chain are explained in
+[docs/configuration.md](docs/configuration.md).
+
+## HTTP API
+
+The browser app talks to a small JSON API, which you can also call yourself. Every POST needs the header
+`X-BriefReady: 1` and a JSON body.
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/health` | Liveness check; add `?check=full` for engine, export and settings self-tests |
+| `GET` | `/api/config` | Whether AI is available, the character limit and the version |
+| `GET` | `/api/samples` | Built-in sample requests and replies |
+| `POST` | `/api/analyze` | Analyse a request (`mode`: `rules`, `hybrid` or `model`) |
+| `POST` | `/api/answer` | Apply a client reply to an earlier analysis |
+| `POST` | `/api/email` | Draft the clarification email |
+| `POST` | `/api/export` | Export the brief as `md`, `txt`, `pdf` or `docx` |
+| `POST` | `/api/extract-file` | Read text from an uploaded `.txt`, `.md`, `.eml` or `.docx` file |
+
+```bash
+curl -s http://127.0.0.1:5000/api/analyze \
+  -H 'Content-Type: application/json' -H 'X-BriefReady: 1' \
+  -d '{"text":"Need a logo for my coffee shop by next Friday, budget around 50k."}' | python -m json.tool
+```
+
+Request and response fields and error codes are in [docs/api.md](docs/api.md).
+
+## Testing and CI
+
+```bash
+pip install -r requirements-dev.txt
+python -m playwright install chromium   # once, for the browser tests
+python -m pytest                        # unit, corpus, API, end-to-end and accessibility tests
+python -m pytest --ignore=tests/e2e     # quick run without a browser
+node --test tests/js/*.test.mjs         # browser-module unit tests (Node 20+)
+python scripts/evaluate.py              # evaluation corpus; add --write to regenerate docs/evaluation.md
+python scripts/screenshots.py           # regenerates docs/screenshots/
+```
+
+Browser suites skip themselves when Chromium can't start, and the jsdom and axe-core suites run only when those
+packages are on `NODE_PATH`. [docs/testing.md](docs/testing.md) lists every suite and the results recorded for each
+feature.
+
+[GitHub Actions](.github/workflows/ci.yml) runs on every push to `main` and on pull requests, in three jobs:
+
+- **Python tests** on Python 3.11 and 3.13: `pytest --ignore=tests/e2e`, the evaluation corpus and the doctor.
+- **Next.js preview host**: `npm ci`, typecheck, lint, build and the Node unit tests.
+- **Browser, accessibility and jsdom tests**: the full `pytest` run with Playwright Chromium, axe-core, jsdom and `pdftotext`.
+
+## Deployment
+
+BriefReady is one Flask app with no database and no background jobs. The repository ships ready-made configs:
+
+| Target | File | Notes |
+|---|---|---|
+| Render | [`render.yaml`](render.yaml) | Blueprint for a free Python web service: gunicorn, `TRUST_PROXY=1`, health check on `/api/health`, optional `ANTHROPIC_API_KEY` |
+| Vercel | [`vercel.json`](vercel.json) | Builds `app.py` as one Python function and routes every request through it, so `/` is the landing page and `/app` the workspace |
+| Heroku-style hosts | [`Procfile`](Procfile) | `gunicorn app:app` on `$PORT` |
+| Docker | [`Dockerfile`](Dockerfile) | Python 3.11 slim image, non-root user, `HEALTHCHECK` on `/api/health` |
+
+```bash
+# Any server, behind HTTPS
+gunicorn app:app --bind 127.0.0.1:8000 --workers 2 --timeout 100
+
+# Docker
+docker build -t briefready .
+docker run --rm -p 127.0.0.1:5000:5000 briefready
+
+# Check a running deployment
+python -m briefready.doctor --url https://your.host
+```
+
+Keep gunicorn's `--timeout` above `AI_TIMEOUT_SECONDS`. Step-by-step instructions, health checks and troubleshooting
+are in [docs/deployment.md](docs/deployment.md).
+
+## Project structure
+
+```text
+BriefReady/
+├── app.py                  # Flask entry point: / (landing), /app (workspace), /api/*, static files
+├── briefready/             # The product: analysis engine, verifier, API handler, exports (stdlib only)
+│   ├── api.py              # Request validation and routing for every /api/* call
+│   ├── service.py          # Orchestrates rules, optional AI, verification, questions and brief
+│   ├── engine.py · extract.py · interpret.py · lexicon.py · taxonomy.py
+│   ├── verifier.py · tension.py · questions.py · brief.py · answerback.py
+│   ├── document.py · pdf_export.py · docx_export.py · email_draft.py · files.py
+│   ├── ai.py · model_eval.py · evaluation.py · samples.py
+│   ├── diagnostics.py · doctor.py   # /api/health?check=full and python -m briefready.doctor
+│   └── bridge.py           # stdin/stdout bridge used by the Next.js preview host
+├── public/                 # Static front end: landing.html, index.html, css/, js/, fonts/, img/
+├── scripts/                # evaluate.py, evaluate_model.py, screenshots.py
+├── tests/                  # pytest suites, corpora, tests/js (Node), tests/e2e (Playwright and jsdom)
+├── docs/                   # User and developer documentation, screenshots
+├── src/ · next.config.ts   # Optional Next.js preview host (not part of the product)
+├── render.yaml · vercel.json · Procfile · Dockerfile
+└── requirements.txt · requirements-dev.txt · .env.example
+```
+
 ## Privacy by design
 
 - There are no accounts, no database, no analytics and no third-party scripts, fonts or CDNs.
@@ -128,30 +283,23 @@ For details, see [docs/privacy.md](docs/privacy.md) and [SECURITY.md](SECURITY.m
 | [Privacy and AI](docs/privacy.md) | What is sent where, and what is never stored |
 | [Limitations](docs/limitations.md) | Known limits, browser support and roadmap |
 | [Architecture](docs/architecture.md) | Modules, data model and verifier rules |
+| [Design system](docs/design-system.md) and [visual review](docs/visual-overhaul.md) | Colour, type, components, breakpoints and the redesigned screens |
 | [Deployment](docs/deployment.md) | Running locally, Render, Vercel, Heroku-style hosts, Docker, health checks and troubleshooting |
-| [Testing](docs/testing.md) and [Evaluation](docs/evaluation.md) | Test suites, recorded results and evaluation scores |
+| [Testing](docs/testing.md), [Evaluation](docs/evaluation.md) and [Live-model evaluation](docs/model-evaluation.md) | Test suites, recorded results and evaluation scores |
 | [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md) | Ground rules and the security model |
-
-## Development
-
-```bash
-pip install -r requirements-dev.txt
-python -m playwright install chromium   # once, for the browser tests
-python -m pytest                        # unit, corpus, API, end-to-end and accessibility tests
-python scripts/evaluate.py --write      # regenerates docs/evaluation.md
-python scripts/screenshots.py           # regenerates docs/screenshots/
-```
-
-The stack is Python 3.11 with Flask, and the analysis engine uses only the Python standard library. The frontend is
-HTML, CSS and plain JavaScript modules, with no framework and no build step. The repository also includes a Next.js
-starter that hosts the live preview. BriefReady doesn't depend on it; see
-[docs/architecture.md](docs/architecture.md#preview-host-why-a-nextjs-folder-exists).
 
 ## Honest limits
 
 BriefReady reads English only and uses rules. If it misses a phrasing, the item shows up as Missing; it is never
 falsely marked Confirmed. Accuracy is measured on synthetic test cases only, which says nothing about real-world
-accuracy. Browser tests run in Chromium. For the full list, see [docs/limitations.md](docs/limitations.md).
+accuracy. Browser tests run in Chromium. For the full list and the roadmap, see [docs/limitations.md](docs/limitations.md).
+
+## Contributing
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) first: Confirmed items need an exact quotation, the verifier decides, and the
+product stays Python plus vanilla JavaScript. Run `python -m pytest` before opening a pull request, and update the
+matching page in `docs/` when behaviour changes. Report security issues privately as described in
+[SECURITY.md](SECURITY.md).
 
 ## License
 

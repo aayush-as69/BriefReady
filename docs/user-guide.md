@@ -17,6 +17,9 @@ sample, so you can follow along by choosing that sample.
 
 ## The workspace
 
+When you run BriefReady yourself, `/` is the landing page, with a short tour and a live demo that runs the real
+rules-only analysis, and `/app` is the workspace this guide describes (locally, <http://127.0.0.1:5000/app>).
+
 The sidebar has six steps: **Client request**, **Analysis**, **Brief**, **Questions**, **Client replies** and
 **History**. The numbers next to them count real items in the current brief. The **Source and evidence** panel on the
 right shows the client's original words and explains whatever you select. Below 1280 pixels wide it opens as a drawer
@@ -25,8 +28,9 @@ right shows the client's original words and explains whatever you select. Below 
 The header shows the project name, whether your work is saved (**Not saved — this tab only** or **Saved locally**),
 Undo and Redo, **Present**, and the **Export** menu.
 
-BriefReady works on one brief at a time. There is no project list or account: the brief lives in the current tab, and
-in this browser too if you turn on draft recovery.
+BriefReady works on one brief at a time and has no accounts. The brief lives in the current tab. If you turn on
+saving, it is also kept in this browser, and every analysed request becomes a project you can reopen from
+**Projects** (see [Keeping your work](#keeping-your-work)).
 
 ## 1. Start with the request
 

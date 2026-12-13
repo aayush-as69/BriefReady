@@ -80,6 +80,15 @@ quotation, so the original and updated sources stay separate.
 - **document.py** – the brief as plain blocks (title page, metadata and status tables, sections, grouped questions) shared by
   **pdf_export.py** (base-14 fonts, embedded logo, page numbers) and **docx_export.py** (stdlib zip, logo, footer page field).
 - **answerback.py** – see below. **ai.py** – optional model proposals. **service.py** – orchestration and mode selection.
+- **interpret.py** – what each date, amount and count does and does not say (see [below](#dates-money-and-counts-interpretpy)).
+- **email_draft.py** – the clarification email, built deterministically from the open questions (never sent).
+- **files.py** – reads uploaded `.txt`, `.md`, `.eml` and `.docx` files in memory, with type and zip-bomb checks.
+- **samples.py** – the built-in sample requests and replies served by `/api/samples`.
+- **evaluation.py** · **model_eval.py** – the corpus checker behind `scripts/evaluate.py` and the live-model quality report
+  behind `scripts/evaluate_model.py`.
+- **diagnostics.py** · **doctor.py** – setting checks and self-tests shared by `/api/health?check=full` and
+  `python -m briefready.doctor`.
+- **bridge.py** – stdin/stdout JSON bridge that lets the Next.js preview host call `api.handle`.
 - **api.py** – the only place that validates requests. Flask and the Node bridge both call `api.handle`.
 
 ## Verifier rules
@@ -108,8 +117,9 @@ The mode and a note are returned with every analysis and displayed in the UI.
 
 ## Frontend
 
-Vanilla ES modules in `public/js`, no build step. Styles are `css/tokens.css` (design tokens), `css/components.css` and
-`css/app.css`; see [design-system.md](design-system.md).
+Vanilla ES modules in `public/js`, no build step. Flask serves two pages: `public/landing.html` at `/` and the workspace,
+`public/index.html`, at `/app`. Styles are `css/tokens.css` (design tokens), `css/components.css`, `css/app.css`
+(workspace) and `css/landing.css` (landing page); see [design-system.md](design-system.md).
 
 | Module | Role |
 |---|---|
@@ -131,6 +141,7 @@ Vanilla ES modules in `public/js`, no build step. Styles are `css/tokens.css` (d
 | `audit.js` | Append-only, hash-chained audit log: append, verify, CSV |
 | `signoff.js` | Named sign-offs on brief entries, one at a time or for the whole brief |
 | `main.js` | Boot, view routing, rendering, keyboard shortcuts |
+| `landing.js` | The landing page's live demo, which sends the built-in or typed example to `/api/analyze` in rules-only mode |
 
 The workspace has six views (`intake`, `analysis`, `brief`, `questions`, `reply`, `history`). `setView` shows one at a
 time. A change dispatches `br:render`, which rebuilds every view from `state`; typing updates `state` without

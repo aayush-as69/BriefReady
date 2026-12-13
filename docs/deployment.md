@@ -12,7 +12,7 @@ python -m briefready.doctor                             # checks Python, package
 python app.py                                           # http://127.0.0.1:5000
 ```
 
-`python app.py` listens on `127.0.0.1` only, so nobody else on your network can reach it. Use `PORT=5050 python app.py`
+`/` shows the landing page and `/app` the workspace. `python app.py` listens on `127.0.0.1` only, so nobody else on your network can reach it. Use `PORT=5050 python app.py`
 if port 5000 is taken (on macOS, AirPlay Receiver often uses 5000).
 
 ## 2. Run it on a server
