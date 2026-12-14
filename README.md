@@ -144,7 +144,7 @@ See the **[user guide](docs/user-guide.md)** for a walkthrough with screenshots.
 | Web server | Flask 3 (`app.py`), gunicorn in production |
 | Front end | HTML, CSS and plain JavaScript ES modules in `public/`, no framework and no build step |
 | Exports | PDF and Word files written by BriefReady's own code (`pdf_export.py`, `docx_export.py`), no extra dependencies |
-| Optional AI | Anthropic Messages API, called from the server only (`briefready/ai.py`), default model `claude-opus-5-5` |
+| Optional AI | Anthropic Messages API (default model `claude-opus-5-5`) or any OpenAI-compatible Chat Completions API, called from the server only (`briefready/ai.py`) |
 | Tests | pytest 8, Playwright (Chromium), Node's built-in test runner, jsdom and axe-core for the optional suites |
 | Preview host (optional) | Next.js 16.4 / React 19.2 bridge in `src/`, used only by the hosted preview; see [architecture](docs/architecture.md#preview-host-why-a-nextjs-folder-exists) |
 
@@ -157,6 +157,7 @@ Every setting is optional, and BriefReady works fully with none of them set. Cop
 |---|---|---|
 | `ANTHROPIC_API_KEY` | Turns on the two optional AI modes. Stays on the server. | not set (rules only) |
 | `ANTHROPIC_MODEL` | Claude model used by both AI modes | `claude-opus-5-5` |
+| `AI_PROVIDER` | `openai` to use an OpenAI-compatible API instead, with `AI_BASE_URL` (https), `AI_API_KEY` and `AI_MODEL` | `anthropic` |
 | `AI_EFFORT` | `low`, `medium`, `high`, `xhigh` or `max` | `medium` |
 | `AI_TIMEOUT_SECONDS` | Seconds before a slow AI call falls back to rules only (1 to 75) | `45` |
 | `RATE_LIMIT_AI_PER_MINUTE` | AI analyses per client per minute | `6` |
