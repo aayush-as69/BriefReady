@@ -37,7 +37,10 @@
     <p>Every requirement is tied to the client’s exact words, checked character by character. Anything vague or missing becomes a question to ask.</p>
     <div class="cta">
       <a class="btn btn-lg btn-primary" href="/app">Create a brief <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
-      <a class="btn btn-lg btn-secondary" href="#demo"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5zM14 3v5h5M9 12h6M9 16h4"/></svg> Explore a sample</a>
+      <a class="btn btn-lg btn-secondary" id="watch-tour" href="/media/briefready-tour.mp4" aria-haspopup="dialog" aria-controls="product-tour">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M10 8l6 4-6 4z" fill="currentColor"/></svg>
+        Watch demo <span class="tour-time">1:30</span>
+      </a>
     </div>
     <figure class="proof" aria-label="Annotated example of a client request">
       <div class="board">
@@ -70,9 +73,26 @@
           </ul>
         </div>
       </div>
-      <figcaption><span>Annotated example</span><span id="proof-note" role="status">Select a finding to trace it back to the message.</span></figcaption>
+      <figcaption>
+        <span>Annotated example</span>
+        <span id="proof-note" role="status">Select a finding to trace it back to the message.</span>
+        <a href="#demo">Explore a sample <span aria-hidden="true">↓</span></a>
+      </figcaption>
     </figure>
   </section>
+
+  <dialog id="product-tour" aria-labelledby="tour-title">
+    <form method="dialog" class="tour-bar">
+      <strong id="tour-title">BriefReady in 90 seconds</strong>
+      <button class="btn btn-ghost btn-icon" aria-label="Close video" autofocus>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+      </button>
+    </form>
+    <video controls playsinline preload="none" width="1280" height="720" aria-labelledby="tour-title">
+      <track kind="captions" label="English" srclang="en" data-src="/media/briefready-tour.vtt">
+    </video>
+    <p class="tour-error" role="alert" hidden>Video unavailable. <a href="/media/briefready-tour.mp4" download>Download the demo</a> or <a href="#demo">try the live sample</a>.</p>
+  </dialog>
 
   <section id="demo" class="wrap chapter" aria-labelledby="demo-title">
     <div class="spread">

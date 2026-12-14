@@ -219,6 +219,7 @@ footer.mast { min-height: 100px; }
 }
 @media (max-width: 355px) {
   .cta .btn-lg { padding-inline: 8px; }
+  .cta .tour-time { display: none; }
   .mast .btn-primary { padding-inline: 8px; font-size: var(--text-xs); }
   .mast { gap: 2px; }
 }
@@ -229,3 +230,40 @@ footer.mast { min-height: 100px; }
   .steps details[open] figure, .privacy details[open] p { animation: reveal-step var(--dur) var(--ease-out); }
   @keyframes reveal-step { from { opacity: .35; transform: translateY(4px); } }
 }
+
+/* Product tour */
+.tour-time {
+  border-left: var(--border-strong);
+  padding-left: .65em;
+  color: var(--muted);
+  font: 400 var(--text-xs)/1.2 var(--font-mono);
+}
+.proof figcaption a { white-space: nowrap; font-weight: 500; text-underline-offset: .25em; }
+html:has(#product-tour[open]) { overflow: hidden; }
+#product-tour {
+  width: min(1080px, 94vw);
+  max-width: calc((100dvh - 92px) * 16 / 9);
+  max-height: 94dvh;
+  margin: auto;
+  padding: 0;
+  background: var(--surface);
+  color: var(--ink);
+  border: 0;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-3);
+}
+#product-tour::backdrop { background: rgb(6 26 24 / 76%); }
+.tour-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px 8px 20px;
+  color: var(--accent-ink);
+}
+.tour-bar strong { font-size: var(--text-md); font-weight: 600; }
+.tour-bar .btn { width: 44px; min-height: 44px; flex-shrink: 0; }
+.tour-bar .icon { width: 21px; height: 21px; }
+#product-tour video { display: block; width: 100%; height: auto; aspect-ratio: 16/9; background: #0f4c45; }
+#product-tour video:focus-visible { outline: 3px solid var(--on-accent); outline-offset: -4px; }
+.tour-error { padding: var(--space-4); }

@@ -147,3 +147,34 @@ document.addEventListener("keydown", (event) => {
     menu.focus();
   }
 });
+
+// A plain MP4 link still works without JavaScript or native dialog support.
+const tour = $("#product-tour");
+const watch = $("#watch-tour");
+if (typeof tour?.showModal === "function") {
+  const video = tour.querySelector("video");
+  const captions = video.querySelector("track");
+  const error = tour.querySelector(".tour-error");
+
+  watch.addEventListener("click", (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    error.hidden = true;
+    tour.showModal();
+    // Attach both sources on demand, keeping media off the initial request path.
+    if (!video.hasAttribute("src") || video.error) {
+      captions.src = captions.dataset.src;
+      video.src = watch.href;
+    }
+    video.play().catch(() => {
+      // Keep the native play button available if the browser requires a second tap.
+      if (video.error) error.hidden = false;
+    });
+  });
+
+  video.addEventListener("error", () => { error.hidden = false; });
+  tour.addEventListener("close", () => video.pause());
+  tour.addEventListener("click", (event) => {
+    if (event.target === tour || event.target.closest('a[href="#demo"]')) tour.close();
+  });
+}

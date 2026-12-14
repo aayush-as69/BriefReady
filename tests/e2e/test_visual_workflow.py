@@ -81,3 +81,41 @@ def test_narrow_menu_and_history(browser, base_url, width):  # noqa: F811
     pg.keyboard.press("Escape")
     expect(pg.locator("#btn-export")).to_be_focused()
     pg.close()
+
+
+@pytest.mark.parametrize("width", [390, 1366])
+def test_tour_loads_on_demand_and_closes_with_keyboard(browser, base_url, width):  # noqa: F811
+    pg = browser.new_page(viewport={"width": width, "height": 800})
+    media = []
+    pg.on("request", lambda req: media.append(req.url) if "/media/" in req.url else None)
+    pg.goto(base_url + "/")
+    watch = pg.get_by_role("link", name="Watch demo")
+    video = pg.locator("#product-tour video")
+    assert not media
+    assert not video.get_attribute("src")
+    watch.press("Enter")
+    expect(pg.get_by_role("dialog", name="BriefReady in 90 seconds")).to_be_visible()
+    expect(video).to_have_attribute("src", base_url + watch.get_attribute("href"))
+    expect(video.locator("track[kind=captions]")).to_have_attribute("src", "/media/briefready-tour.vtt")
+    assert video.bounding_box()["width"] <= width
+    if video.evaluate('v => v.canPlayType(\'video/mp4; codecs="avc1.4D401F, mp4a.40.2"\')'):
+        expect(video).to_have_js_property("duration", 90)
+        expect(video).to_have_js_property("paused", False)
+    pg.keyboard.press("Escape")
+    expect(video).to_be_hidden()
+    expect(video).to_have_js_property("paused", True)
+    expect(watch).to_be_focused()
+    pg.close()
+
+
+def test_tour_failure_keeps_live_demo_available(browser, base_url):  # noqa: F811
+    pg = browser.new_page()
+    pg.route("**/media/*.mp4", lambda route: route.abort())
+    pg.goto(base_url + "/")
+    pg.locator("#watch-tour").click()
+    fallback = pg.get_by_role("link", name="try the live sample")
+    expect(fallback).to_be_visible()
+    fallback.click()
+    expect(pg.locator("#product-tour")).to_be_hidden()
+    expect(pg).to_have_url(base_url + "/#demo")
+    pg.close()
