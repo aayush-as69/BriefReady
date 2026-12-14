@@ -80,8 +80,8 @@ def check_local(report):
     if not problems:
         report.add(PASS, "settings", "all optional settings are valid")
     from . import ai
-    report.add(PASS, "AI", "ANTHROPIC_API_KEY is set: optional hybrid mode available" if ai.is_available()
-               else "ANTHROPIC_API_KEY is not set: rules-only mode (fully functional)")
+    report.add(PASS, "AI", ("%s model %s is configured: optional AI modes available" % (ai.provider(), ai.model_name())) if ai.is_available()
+               else "no AI model is configured: rules-only mode (fully functional)")
     ok, msg, ms = diagnostics.engine_self_test()
     report.add(PASS if ok else FAIL, "analysis engine", "%s in %d ms" % (msg, ms) if ok else msg,
                "Reinstall from a clean checkout; the rules engine is not producing its known results.")

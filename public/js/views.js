@@ -95,8 +95,8 @@ function itemRow(it) {
     if (it.occurrences > 1) meta.push(`appears ${it.occurrences}×`);
     if (it.doc && it.doc !== "request") meta.push("from " + docName(it.doc));
     if (it.verified === true) meta.push("quote verified");
-    if (it.source === "ai") meta.push("found by Claude, verified");
-    if (it.source === "rules+model") meta.push("rules and Claude agree");
+    if (it.source === "ai") meta.push("found by the AI model, verified");
+    if (it.source === "rules+model") meta.push("rules and the AI model agree");
   } else meta.push("not mentioned");
   const flags = [];
   if (it.status === "corrected") flags.push(badge("corrected"));

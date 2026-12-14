@@ -1,7 +1,7 @@
 """Quality report for live-model extraction (see briefready/model_eval.py).
 
     python scripts/evaluate_model.py --simulated             # no API key: checks the evidence rules with a scripted model
-    python scripts/evaluate_model.py --live --write          # needs ANTHROPIC_API_KEY; records answers and writes the report
+    python scripts/evaluate_model.py --live --write          # needs ANTHROPIC_API_KEY (or AI_PROVIDER=openai with AI_BASE_URL, AI_API_KEY, AI_MODEL); records answers and writes the report
     python scripts/evaluate_model.py --replay FILE --write   # rebuild the report from recorded answers
     python scripts/evaluate_model.py --live --limit 10       # try a few requests first
 
@@ -13,6 +13,7 @@ import argparse
 import datetime
 import json
 import os
+import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -29,7 +30,7 @@ def _load(name):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     src = ap.add_mutually_exclusive_group(required=True)
-    src.add_argument("--live", action="store_true", help="call the Anthropic API (needs ANTHROPIC_API_KEY)")
+    src.add_argument("--live", action="store_true", help="call the configured model (ANTHROPIC_API_KEY, or AI_PROVIDER=openai with AI_BASE_URL, AI_API_KEY and AI_MODEL)")
     src.add_argument("--replay", metavar="FILE", help="use answers recorded by an earlier live run")
     src.add_argument("--simulated", action="store_true", help="use the scripted stand-in model (no network)")
     ap.add_argument("--limit", type=int, help="only evaluate the first N requests")
@@ -43,10 +44,11 @@ def main(argv=None):
     model = ai.model_name()
     if args.live:
         if not ai.is_available():
-            print("ANTHROPIC_API_KEY is not set, so nothing was sent to a model. Set it, or use --simulated.", file=sys.stderr)
+            print("No model is configured, so nothing was sent. Set ANTHROPIC_API_KEY, or AI_PROVIDER=openai with an https "
+                  "AI_BASE_URL, AI_API_KEY and AI_MODEL. Or use --simulated.", file=sys.stderr)
             return 2
         os.makedirs(os.path.join(ROOT, "evaluation-runs"), exist_ok=True)
-        record = os.path.join(ROOT, "evaluation-runs", "%s-%s.jsonl" % (model, today))
+        record = os.path.join(ROOT, "evaluation-runs", "%s-%s.jsonl" % (re.sub(r"[^A-Za-z0-9._-]+", "_", model), today))
         transport, source = model_eval.Recorder(ai._http_transport, record), "live"
         print("Calling %s for %d requests; answers are saved to %s" % (model, len(cases), record), file=sys.stderr)
     elif args.replay:

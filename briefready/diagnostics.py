@@ -82,6 +82,16 @@ def config_problems(environ=None):
     if model and model not in KNOWN_MODELS:
         out.append(("warn", "ANTHROPIC_MODEL", "is “%s”, which this release was not tested with; if the API rejects it, "
                     "every AI analysis falls back to rules only. Tested: %s." % (model[:40], ", ".join(KNOWN_MODELS))))
+    prov = (env.get("AI_PROVIDER") or "").strip().lower()
+    if prov and prov not in ("anthropic", "openai", "openai-compatible"):
+        out.append(("warn", "AI_PROVIDER", "is “%s”; expected anthropic or openai. anthropic is used instead." % prov[:20]))
+    if prov in ("openai", "openai-compatible"):
+        if not (env.get("AI_BASE_URL") or "").strip().startswith("https://"):
+            out.append(("fail", "AI_BASE_URL", "must be an https:// URL when AI_PROVIDER is openai; the AI modes stay off until it is."))
+        if not (env.get("AI_API_KEY") or "").strip():
+            out.append(("warn", "AI_API_KEY", "is not set, so the AI modes stay off."))
+        if not (env.get("AI_MODEL") or "").strip():
+            out.append(("warn", "AI_MODEL", "is not set, so the AI modes stay off. List the provider's models at AI_BASE_URL/models."))
     effort = (env.get("AI_EFFORT") or "").strip()
     if effort and effort not in ("low", "medium", "high", "xhigh", "max"):
         out.append(("warn", "AI_EFFORT", "is “%s”; expected low, medium, high, xhigh or max. medium is used instead." % effort[:20]))

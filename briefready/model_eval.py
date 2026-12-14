@@ -12,7 +12,7 @@ can be rebuilt and audited without calling the model again.
 
 Three sources of model answers:
 
-* ``live``: the Anthropic API (needs ``ANTHROPIC_API_KEY``);
+* ``live``: the configured model (Anthropic, or an OpenAI-compatible API with ``AI_PROVIDER=openai``);
 * ``replay``: answers recorded by an earlier live run;
 * ``simulated``: a scripted stand-in that misbehaves on purpose (paraphrased quotes,
   invented numbers, a fabricated budget, missed items). It proves that the evidence rules
@@ -22,6 +22,7 @@ import hashlib
 import json
 import os
 import statistics
+import urllib.parse
 from collections import defaultdict
 
 from . import ai, engine, evaluation, service, verifier
@@ -162,12 +163,20 @@ def _totals(bucket):
     return sum(v[0] for v in bucket.values()), sum(v[1] for v in bucket.values())
 
 
+def _via():
+    """Where a live run was sent: the API host for an OpenAI-compatible provider (never the key)."""
+    if ai.provider() != "openai":
+        return " (Anthropic API)"
+    host = urllib.parse.urlsplit(ai._openai_settings()[0]).hostname or "unknown host"
+    return " (OpenAI-compatible API at %s)" % host
+
+
 def build_report(results, source, model, date, version, n_cases):
     """Markdown report. ``source`` is "live", "replay" or "simulated"."""
     calls = results["calls"]
     integ = results["integrity"]
     head = {
-        "live": "Results from a **live run** against `%s` on %s." % (model, date),
+        "live": "Results from a **live run** against `%s`%s on %s." % (model, _via(), date),
         "replay": "Results **replayed** from answers `%s` gave in an earlier live run (recorded responses, rebuilt on %s)." % (model, date),
         "simulated": ("**No live model was used for this report.** These numbers come from a scripted stand-in that makes "
                       "deliberate mistakes, to show that the evidence rules catch them. They say nothing about a real "
@@ -234,7 +243,8 @@ def build_report(results, source, model, date, version, n_cases):
               "deterministic, free and needs no network.",
               "- Every request sent to the model has contact details masked first (see [privacy](privacy.md)).", "",
               "## How to run it", "", "```bash",
-              "export ANTHROPIC_API_KEY=...   # on the machine that runs the script",
+              "export ANTHROPIC_API_KEY=...   # on the machine that runs the script, or for an OpenAI-compatible API:",
+              "# export AI_PROVIDER=openai AI_BASE_URL=https://... AI_API_KEY=... AI_MODEL=...",
               "python scripts/evaluate_model.py --live --limit 5     # a cheap trial",
               "python scripts/evaluate_model.py --live --write       # every request; writes this file",
               "python scripts/evaluate_model.py --replay evaluation-runs/<file>.jsonl --write   # rebuild from recorded answers",

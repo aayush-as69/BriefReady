@@ -10,7 +10,11 @@ priority over `.env`. Never commit a real API key.
 |---|---|---|
 | `ANTHROPIC_API_KEY` | Turns on the two optional AI modes (suggestions and live-model extraction). The key stays on the server and is never sent to the browser. | not set, so rules only |
 | `ANTHROPIC_MODEL` | The Claude model used by both AI modes | `claude-opus-5-5` |
-| `AI_EFFORT` | How hard the model thinks: `low`, `medium`, `high`, `xhigh` or `max` | `medium` |
+| `AI_PROVIDER` | `anthropic`, or `openai` for any OpenAI-compatible Chat Completions API. With `openai`, the next three settings replace the two above | `anthropic` |
+| `AI_BASE_URL` | With `AI_PROVIDER=openai`: the API's base URL, `https://` only (requests go to `<base>/chat/completions`) | not set |
+| `AI_API_KEY` | With `AI_PROVIDER=openai`: the bearer key. Server-side only | not set |
+| `AI_MODEL` | With `AI_PROVIDER=openai`: the model id, as listed at `<base>/models` | not set |
+| `AI_EFFORT` | How hard the model thinks: `low`, `medium`, `high`, `xhigh` or `max` (Anthropic only) | `medium` |
 | `AI_TIMEOUT_SECONDS` | How long to wait for the AI before falling back to rules only, from 1 to 75 seconds (a larger value is capped at 75) | `45` |
 | `RATE_LIMIT_AI_PER_MINUTE` | AI analyses allowed per client per minute | `6` |
 | `RATE_LIMIT_API_PER_MINUTE` | API calls allowed per client per minute | `120` |

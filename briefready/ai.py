@@ -1,4 +1,8 @@
-"""Optional Claude integration: hybrid suggestions and live-model extraction.
+"""Optional AI integration: hybrid suggestions and live-model extraction.
+
+The default provider is Anthropic (Claude). AI_PROVIDER=openai switches to any OpenAI-compatible
+Chat Completions API at AI_BASE_URL (https only), with AI_API_KEY and AI_MODEL; the request and
+every check on the answer stay the same.
 
 Two purposes share one request shape:
 
@@ -87,11 +91,27 @@ class AIError(Exception):
     """The AI call failed or returned something we refuse to use."""
 
 
+def provider():
+    """``anthropic`` (default) or ``openai``: any OpenAI-compatible Chat Completions API (AI_BASE_URL)."""
+    return "openai" if (os.environ.get("AI_PROVIDER") or "").strip().lower() in ("openai", "openai-compatible") else "anthropic"
+
+
+def _openai_settings():
+    base = (os.environ.get("AI_BASE_URL") or "").strip().rstrip("/")
+    key = (os.environ.get("AI_API_KEY") or "").strip()
+    return base, key
+
+
 def is_available():
+    if provider() == "openai":
+        base, key = _openai_settings()
+        return bool(key and base.startswith("https://") and (os.environ.get("AI_MODEL") or "").strip())
     return bool(os.environ.get("ANTHROPIC_API_KEY"))
 
 
 def model_name():
+    if provider() == "openai":
+        return (os.environ.get("AI_MODEL") or "").strip()
     return (os.environ.get("ANTHROPIC_MODEL") or "").strip() or DEFAULT_MODEL
 
 
@@ -109,19 +129,13 @@ def build_payload(masked_text, purpose="suggest"):
         "output_config": {"effort": effort if effort in EFFORTS else "medium"},
         "messages": [{"role": "user", "content": "<client_request>\n%s\n</client_request>" % safe}],
     }
-    if model in _FALLBACK_MODELS:
+    if model in _FALLBACK_MODELS and provider() == "anthropic":
         payload["fallbacks"] = "default"
     return payload
 
 
-def _http_transport(payload):
-    key = os.environ.get("ANTHROPIC_API_KEY")
-    if not key:
-        raise AIError("No API key configured.")
-    headers = {"content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01"}
-    if "fallbacks" in payload:
-        headers["anthropic-beta"] = "server-side-fallback-2026-07-01"
-    req = urllib.request.Request(API_URL, data=json.dumps(payload).encode("utf-8"), method="POST", headers=headers)
+def _post_json(url, body, headers):
+    req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), method="POST", headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=ai_timeout()) as resp:
             return json.loads(resp.read().decode("utf-8"))
@@ -129,6 +143,65 @@ def _http_transport(payload):
         raise AIError("AI request failed (HTTP %d)." % exc.code) from exc
     except (urllib.error.URLError, TimeoutError, ValueError, OSError) as exc:
         raise AIError("AI request failed (%s)." % type(exc).__name__) from exc
+
+
+def to_openai(payload):
+    """The same request as an OpenAI-compatible Chat Completions body (one function tool, same schema)."""
+    return {
+        "model": payload["model"],
+        "max_tokens": payload["max_tokens"],
+        "messages": [{"role": "system", "content": payload["system"]}] + list(payload["messages"]),
+        "tools": [{"type": "function", "function": {"name": t["name"], "description": t["description"],
+                                                    "parameters": t["input_schema"]}} for t in payload["tools"]],
+        "tool_choice": {"type": "function", "function": {"name": payload["tools"][0]["name"]}},
+    }
+
+
+_FINISH = {"length": "max_tokens", "content_filter": "refusal", "tool_calls": "tool_use", "stop": "end_turn"}
+
+
+def from_openai(raw):
+    """Map a Chat Completions answer onto the Messages shape that ``parse_response`` checks.
+
+    Tool-call arguments that are not valid JSON become an empty input, which the schema check rejects."""
+    if not isinstance(raw, dict) or not isinstance(raw.get("choices"), list) or not raw["choices"]:
+        raise AIError("Malformed AI response.")
+    choice = raw["choices"][0] if isinstance(raw["choices"][0], dict) else {}
+    msg = choice.get("message") if isinstance(choice.get("message"), dict) else {}
+    content = []
+    if isinstance(msg.get("content"), str) and msg["content"].strip():
+        content.append({"type": "text", "text": msg["content"]})
+    for call in msg.get("tool_calls") or []:
+        fn = call.get("function") if isinstance(call, dict) and isinstance(call.get("function"), dict) else {}
+        try:
+            args = json.loads(fn.get("arguments") or "")
+        except (TypeError, ValueError):
+            args = None
+        content.append({"type": "tool_use", "name": fn.get("name"), "input": args})
+    usage = raw.get("usage") if isinstance(raw.get("usage"), dict) else {}
+    stop = "refusal" if msg.get("refusal") else _FINISH.get(choice.get("finish_reason"), choice.get("finish_reason"))
+    return {"model": raw.get("model"), "content": content, "stop_reason": stop,
+            "usage": {"input_tokens": usage.get("prompt_tokens"), "output_tokens": usage.get("completion_tokens")}}
+
+
+def _openai_transport(payload):
+    base, key = _openai_settings()
+    if not key or not base.startswith("https://"):
+        raise AIError("No API key or https base URL configured.")
+    headers = {"content-type": "application/json", "authorization": "Bearer " + key}
+    return from_openai(_post_json(base + "/chat/completions", to_openai(payload), headers))
+
+
+def _http_transport(payload):
+    if provider() == "openai":
+        return _openai_transport(payload)
+    key = os.environ.get("ANTHROPIC_API_KEY")
+    if not key:
+        raise AIError("No API key configured.")
+    headers = {"content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01"}
+    if "fallbacks" in payload:
+        headers["anthropic-beta"] = "server-side-fallback-2026-07-01"
+    return _post_json(API_URL, payload, headers)
 
 
 def _item_problem(it):
