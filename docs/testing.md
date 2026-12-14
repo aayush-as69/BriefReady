@@ -97,6 +97,14 @@ unchanged) gives:
 The veto relies on the same rules this corpus was written for, so these gains say most about the corpus, not about real
 messages. The rest of the gap to the rules engine is mostly facts the models did not report as Confirmed.
 
+## Results recorded for early Hinglish support (14 December 2026)
+
+- `python -m pytest` with jsdom, axe-core, Playwright 1.63 + Chromium and `pdftotext`: **575 passed, 0 failed**
+  (527 before; 48 new in `tests/test_hinglish.py`).
+- `python scripts/evaluate.py`: **693 of 693 checks pass** over 74 requests and 8 replies (603 over 66 and 6 before).
+  The 8 new requests and 2 new replies are Hinglish (category `hinglish`, 85 checks), written for this release.
+- The live-model reports were not re-run: they cover the 589 checks that existed when they were recorded.
+
 ## Results recorded for the Round 3 features
 
 - `python -m pytest` with jsdom, axe-core, Playwright 1.63 + Chromium and `pdftotext`: **452 passed, 0 failed**

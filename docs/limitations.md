@@ -5,7 +5,8 @@ BriefReady is built so that what it misses shows up as **Missing** or **Unclear*
 
 ## Analysis
 
-- **English only, and rule-based.** Unusual phrasing is missed. Detection is measured only on synthetic test cases (66 requests and 6 replies, see [evaluation.md](evaluation.md)). That is **not** a claim of real-world accuracy.
+- **English, plus early Hinglish, and rule-based.** Unusual phrasing is missed. Detection is measured only on synthetic test cases (74 requests and 8 replies, see [evaluation.md](evaluation.md)). That is **not** a claim of real-world accuracy.
+- **Hinglish support is early.** BriefReady reads common romanised Hinglish (Hindi written in English letters, mixed with English) the way it reads English: urgency ("jaldi se", "turant"), style words ("kuch modern sa", "achha sa", "simple sa"), festival deadlines ("Diwali se pehle", "Holi tak"), durations ("2-3 hafte mein"), "lakh" and "hazaar" amounts, "lagbhag" and "tak" on budgets, exclusions ("online payment nahi chahiye", "chatbot ki zarurat nahi"), "chahiye" / "hona chahiye" as a requirement or request, and "koi jaldi nahi" as a negative answer. Devanagari script, full Hindi sentences, other Indian languages, Hinglish weekdays and "kal" (which means both yesterday and tomorrow) are not read. A Hinglish phrase it doesn't know shows up as Missing, never as a false Confirmed. The Hinglish cases are synthetic, written for this release.
 - **Dates, money and counts are read cautiously.** Ambiguous day/month formats, "next Friday", times without a time zone, budgets without a currency and vague counts become Unclear with a question. Relative dates are worked out from your browser's local date. Month and weekday names are read in English only. See [architecture.md](architecture.md#dates-money-and-counts-interpretpy).
 - **Tensions are heuristics.** "No tension detected" does not prove there is none.
 
@@ -46,7 +47,7 @@ by a jsdom run with the newer features removed, not by running those browsers.
 
 ## Roadmap
 
-- Lexicons for other languages
+- Wider Hinglish coverage (who-provides-what phrasing such as "photos main bhej dunga", weekdays, "kal" with a question) and other languages, starting with real consented messages
 - A taxonomy file that users can edit
 - Numbered answers in replies ("1. … 2. …")
 - Recognising more ways people phrase corrections

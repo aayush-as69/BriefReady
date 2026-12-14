@@ -1,9 +1,9 @@
-"""Expanded evaluation corpus (tests/eval_corpus.json): 36 requests and 6 client replies.
+"""Expanded evaluation corpus (tests/eval_corpus.json): 44 requests and 8 client replies.
 
 Covers currencies (INR lakhs, EUR separators, GBP ranges, no currency), ambiguous and partial dates,
 quarters and holidays, hyphenated and vague counts, bullet lists, e-mail signatures, chat-style text,
 exclusions, existing systems, named integrations, contradictions, non-native English, very short and
-fully vague requests, and answer-back negatives, corrections, retractions and vague replies.
+fully vague requests, early romanised Hinglish, and answer-back negatives, corrections, retractions and vague replies.
 Synthetic text: this measures rule behaviour, not real-world accuracy.
 """
 import json

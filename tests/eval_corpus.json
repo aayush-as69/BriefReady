@@ -573,6 +573,159 @@
      "within 3 weeks"
     ]
    }
+  },
+  {
+   "id": "hi-website-diwali",
+   "category": "hinglish",
+   "text": "Bhai mujhe apni bakery ke liye website chahiye. Budget 2-3 lakh hai. Diwali se pehle chahiye, jaldi se. Design kuch modern sa hona chahiye. Online payment nahi chahiye.",
+   "expect": {
+    "confirmed": [
+     "website"
+    ],
+    "unclear": [
+     "Budget 2-3 lakh",
+     "Diwali se pehle",
+     "jaldi se",
+     "kuch modern sa"
+    ],
+    "not_confirmed": [
+     "lakh",
+     "Diwali",
+     "modern"
+    ],
+    "confirmed_as": {
+     "payment nahi chahiye": "features"
+    },
+    "not_missing": [
+     "budget",
+     "deadline_milestones",
+     "design_branding"
+    ]
+   }
+  },
+  {
+   "id": "hi-logo-estimate",
+   "category": "hinglish",
+   "text": "Logo banana hai coffee brand ke liye, achha sa aur simple sa. Budget lagbhag 5000 rupees. Jaldi chahiye.",
+   "expect": {
+    "confirmed": [
+     "Logo",
+     "lagbhag 5000 rupees"
+    ],
+    "unclear": [
+     "achha sa",
+     "simple sa",
+     "Jaldi"
+    ],
+    "budget_type": "estimate",
+    "not_missing": [
+     "budget",
+     "deadline_milestones",
+     "design_branding"
+    ]
+   }
+  },
+  {
+   "id": "hi-no-rush",
+   "category": "hinglish",
+   "text": "Instagram ke liye 10 reels chahiye. Koi jaldi nahi hai. Budget ₹15,000 tak.",
+   "expect": {
+    "confirmed": [
+     "10 reels",
+     "Koi jaldi nahi hai",
+     "₹15,000"
+    ],
+    "not_unclear": [
+     "jaldi"
+    ],
+    "budget_type": "maximum",
+    "not_missing": [
+     "deadline_milestones",
+     "budget"
+    ]
+   }
+  },
+  {
+   "id": "hi-exclusions",
+   "category": "hinglish",
+   "text": "Gym ke liye web app banwana hai. Class booking hona chahiye. Chatbot ki zarurat nahi hai. Mobile app nahi chahiye.",
+   "expect": {
+    "confirmed": [
+     "web app",
+     "booking"
+    ],
+    "confirmed_as": {
+     "Chatbot ki zarurat nahi hai": "features",
+     "Mobile app nahi chahiye": "deliverables"
+    }
+   }
+  },
+  {
+   "id": "hi-duration-hazaar",
+   "category": "hinglish",
+   "text": "5 page ki website chahiye, 2-3 hafte mein. Budget 40 hazaar rupaye.",
+   "expect": {
+    "confirmed": [
+     "5 page",
+     "2-3 hafte mein",
+     "40 hazaar rupaye"
+    ],
+    "not_missing": [
+     "pages_screens",
+     "deadline_milestones",
+     "budget"
+    ]
+   }
+  },
+  {
+   "id": "hi-fully-vague",
+   "category": "hinglish",
+   "text": "Kuch achha sa chahiye business ke liye, jaldi se jaldi.",
+   "expect": {
+    "unclear": [
+     "Kuch achha sa",
+     "jaldi se jaldi"
+    ],
+    "no_confirmed_deliverable": true
+   }
+  },
+  {
+   "id": "hi-requirement-marker",
+   "category": "hinglish",
+   "text": "Website mein admin panel hona chahiye. Website mobile pe achhe se chalni chahiye. Har page fast hona chahiye.",
+   "expect": {
+    "confirmed": [
+     "admin panel"
+    ],
+    "unclear": [
+     "achhe se chalni",
+     "Har page fast hona chahiye"
+    ],
+    "not_confirmed": [
+     "fast"
+    ]
+   }
+  },
+  {
+   "id": "hi-traps",
+   "category": "hinglish",
+   "text": "Acha, ek baat aur: hamare paas logo already hai. Website chahiye, sirf 3 pages. Payment Razorpay se, bina login ke checkout.",
+   "expect": {
+    "confirmed": [
+     "Website",
+     "3 pages",
+     "Razorpay",
+     "bina login",
+     "checkout"
+    ],
+    "not_unclear": [
+     "Acha"
+    ],
+    "not_confirmed": [
+     "logo",
+     "login ke"
+    ]
+   }
   }
  ],
  "replies": [
@@ -637,6 +790,27 @@
    "expect": {
     "changed": {
      "integrations": "confirmed"
+    }
+   }
+  },
+  {
+   "id": "reply-hi-budget-date",
+   "request": "Website chahiye, jaldi.",
+   "reply": "Budget ₹50,000 fixed hai. 15 March 2027 tak final chahiye.",
+   "expect": {
+    "changed": {
+     "budget": "confirmed",
+     "deadline_milestones": "confirmed"
+    }
+   }
+  },
+  {
+   "id": "reply-hi-no-rush",
+   "request": "Logo chahiye coffee shop ke liye.",
+   "reply": "Koi jaldi nahi hai.",
+   "expect": {
+    "changed": {
+     "deadline_milestones": "confirmed"
     }
    }
   }

@@ -219,6 +219,11 @@ The log keeps the newest 2,000 entries.
 | `a few hundred users` | **Unclear**, `count_kind: vague`, `number: null` |
 | `10–15 users`, `about 500 users` | Confirmed as `range` / `approximate`; the hedge stays in the quotation |
 
+Early Hinglish follows the same rules: `Diwali se pehle` and `Holi tak` are **Unclear** like `before Diwali`; `2-3 hafte mein`
+is a `relative_duration`; `Budget 2-3 lakh hai` and `Budget 50 hazaar` stay **Unclear** (no currency); `lagbhag 5000 rupees`
+is a Confirmed `estimate` and `₹15,000 tak` a `maximum`. Hinglish vague words live in `lexicon.py` (`hi_timing`, `hi_style`,
+`hi_usability`), negation after the noun ("payment nahi chahiye") and "chahiye" as a request or requirement marker in `engine.py`.
+
 Relative dates are explained against `reference_date`: the user's local date sent by the browser (validated, within two years),
 or the server date if none is sent. It is returned with the analysis and reused for replies, and it only ever appears in
 explanations; it never makes a date Confirmed that would otherwise be Unclear.

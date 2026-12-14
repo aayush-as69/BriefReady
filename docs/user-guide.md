@@ -35,6 +35,8 @@ saving, it is also kept in this browser, and every analysed request becomes a pr
 ## 1. Start with the request
 
 Paste the client's message exactly as you received it, whether it came from email, WhatsApp, a DM or a call transcript.
+Messages can be in English or in common romanised Hinglish ("website chahiye, Diwali se pehle"); the sample picker has a
+Hinglish example. Hinglish support is early: see [limitations](limitations.md).
 You can also **upload** or drop a `.txt`, `.md`, `.eml` or `.docx` file of up to 1 MB. The file is read in memory and
 never stored. The limit is 20,000 characters, and a counter shows how close you are. **Ctrl+Enter** analyses.
 
