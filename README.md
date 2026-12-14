@@ -72,7 +72,7 @@ see [Configuration](#configuration).
 flowchart LR
     A[Client message<br/>pasted or uploaded] --> B[Rules engine<br/>deterministic Python]
     B --> C{Quote verifier}
-    AI[Optional: Claude<br/>suggestions or<br/>live-model extraction] -. proposals only .-> C
+    AI[Optional: AI model<br/>suggestions or<br/>live-model extraction] -. proposals only .-> C
     C -->|verified| D[Confirmed / Unclear / Missing]
     D --> E[Tensions and<br/>prioritised questions]
     E --> F[Editable brief]
@@ -123,7 +123,7 @@ the verifier rules, see [docs/architecture.md](docs/architecture.md).
 **Output and reliability**
 - Export to Markdown, plain text, PDF or Word, generated on your own server, with a title page, metadata and page numbers. Quotations are re-checked against the source before export.
 - Optional saving in your browser, off by default: draft recovery and a list of projects you can switch between.
-- Optional live-model extraction with Claude, held to the same quote verification, with a [quality report](docs/model-evaluation.md) against the evaluation corpus.
+- Optional live-model extraction with Claude or any OpenAI-compatible model, held to the same quote verification and a rules veto on ambiguous values, with [quality reports](docs/model-evaluation.md) from two live models against the evaluation corpus.
 - Clear messages when you're offline, the server is slow or a request times out. Your work is kept.
 - Keyboard and screen-reader support, checked with axe-core.
 

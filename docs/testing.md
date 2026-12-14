@@ -80,6 +80,23 @@ free tier's rate limit, so they do not measure the model's speed. Two fixes came
 own User-Agent (Groq's gateway refused Python's default with a 403), and the eval script retries rate-limited calls and
 resumes from answers already recorded that day.
 
+### Rules veto (same day, rebuilt from the recorded answers)
+
+Both runs showed the models confirming values the rules engine reads as ambiguous. Live-model mode now has a rules veto:
+when the model calls something Confirmed but the rules engine has an Unclear item on the same words, the rules' Unclear
+item and its question are kept. Rebuilding both reports from the recorded answers (`--replay`, so the models' answers are
+unchanged) gives:
+
+| | glm-5.3-flash | gpt-oss-120b |
+|---|---:|---:|
+| Model + rules safety net | 543 → 564/589 (95.8%) | 544 → 560/589 (95.1%) |
+| Model alone | 529 → 547/589 (92.9%) | 526 → 547/589 (92.9%) |
+| Never confirms what it should not | 7/11 → 12/12 | 8/11 → 12/12 |
+| Items kept Unclear by the veto | 18 | 25 |
+
+The veto relies on the same rules this corpus was written for, so these gains say most about the corpus, not about real
+messages. The rest of the gap to the rules engine is mostly facts the models did not report as Confirmed.
+
 ## Results recorded for the Round 3 features
 
 - `python -m pytest` with jsdom, axe-core, Playwright 1.63 + Chromium and `pdftotext`: **452 passed, 0 failed**
@@ -151,7 +168,7 @@ resumes from answers already recorded that day.
   “before Diwali” were ignored (now asked about); “intranet” and “online order facility” were not recognised; “$25 per
   hour” is now read as a rate; “simple … chatbot, payments, admin dashboard” with “$500” and “next week” now raises the
   scope tensions; “for a logo and business cards” is no longer taken as the client’s context.
-- One known gap is recorded rather than hidden: “between £300 and £500” without a budget word is two amounts, not a range.
+- One known gap was recorded rather than hidden: “between £300 and £500” without a budget word was read as two amounts. Fixed on 14 December 2026: a “between … and …” range that names a currency is now one Unclear budget item.
 
 ## Results recorded for client presentation mode (Feature 8)
 

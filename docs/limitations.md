@@ -5,7 +5,7 @@ BriefReady is built so that what it misses shows up as **Missing** or **Unclear*
 
 ## Analysis
 
-- **English only, and rule-based.** Unusual phrasing is missed. Detection is measured only on synthetic test cases (66 requests and 6 replies, see [evaluation.md](evaluation.md)). That is **not** a claim of real-world accuracy, and one known gap is listed there.
+- **English only, and rule-based.** Unusual phrasing is missed. Detection is measured only on synthetic test cases (66 requests and 6 replies, see [evaluation.md](evaluation.md)). That is **not** a claim of real-world accuracy.
 - **Dates, money and counts are read cautiously.** Ambiguous day/month formats, "next Friday", times without a time zone, budgets without a currency and vague counts become Unclear with a question. Relative dates are worked out from your browser's local date. Month and weekday names are read in English only. See [architecture.md](architecture.md#dates-money-and-counts-interpretpy).
 - **Tensions are heuristics.** "No tension detected" does not prove there is none.
 
@@ -24,7 +24,7 @@ BriefReady is built so that what it misses shows up as **Missing** or **Unclear*
 - **Sign-offs are recorded, not verified.** The person using the app records who signed off; BriefReady can't check that person's identity. The audit log's hash chain detects edits made outside the app, but it is not a cryptographic signature.
 - **Draft recovery** is not encrypted.
 - The **rate limiter** keeps its counts in memory, separately in each server process.
-- The **AI modes** are tested with fake transports (schema validation, made-up quotations, masking, refusals, fallback) and a scripted stand-in model. Two live runs have been recorded through OpenAI-compatible APIs, `glm-5.3-flash` ([report](model-evaluation.md)) and `openai/gpt-oss-120b` ([report](model-evaluation-gpt-oss-120b.md)). In both, every Confirmed quote stayed exact and verified, but each model scored below the rules engine on this synthetic corpus and confirmed some values the rules keep Unclear. No Anthropic model has been measured yet.
+- The **AI modes** are tested with fake transports (schema validation, made-up quotations, masking, refusals, fallback) and a scripted stand-in model. Two live runs have been recorded through OpenAI-compatible APIs, `glm-5.3-flash` ([report](model-evaluation.md)) and `openai/gpt-oss-120b` ([report](model-evaluation-gpt-oss-120b.md)). In both, every Confirmed quote stayed exact and verified. Each model confirmed some values the rules read as ambiguous; a rules veto now keeps those Unclear, and with it both models still score below the rules engine on this synthetic corpus (about 95% against 100%), mostly because they leave out some stated facts. No Anthropic model has been measured yet.
 
 ## Browser support
 
