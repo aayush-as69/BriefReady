@@ -15,6 +15,8 @@ SAMPLES = [
      "text": "I want to rank number one on Google for my plumbing business and get more customers. Need an SEO audit, keyword research and 5 blog posts. Low budget please. Results within 3 months. You will have access to my WordPress site.", "reply": "My budget is $400 per month. I want to be on the first page for 10 keywords within 3 months. I will give you access to Google Search Console."},
     {"id": "content", "label": "Content creation - yoga studio",
      "text": "Looking for someone to write 10 Instagram captions and 2 newsletters per month for our yoga studio. Tone should be friendly and professional. I will provide photos and the class schedule. First batch due by Friday.", "reply": "We will pay $300 per month. Our brand colours are teal and white. The monthly newsletter should be around 300 words."},
+    {"id": "hinglish", "label": "Website - Hinglish (early support)",
+     "text": "Hi bhai! Mujhe apni bakery ke liye website chahiye. Design kuch modern sa aur simple sa hona chahiye. Contact form aur gallery hona chahiye. Online payment nahi chahiye abhi. Budget 2-3 lakh hai, Diwali se pehle chahiye, jaldi se.", "reply": "Budget ₹1,50,000 fixed hai. 5 pages chahiye: Home, About, Menu aur Contact. 20 October 2027 tak live hona chahiye."},
     {"id": "contradictory", "label": "Contradictory requirements",
      "text": "Need a single page website, super simple and minimal budget. It should include user accounts with login, a blog, an online shop with 25 advanced features, and 6 pages. No animations, but add cool parallax animations. We need it tomorrow. Enterprise-level quality.", "reply": "Let's make it 6 pages with no animations. We can move the deadline to April 30. Budget is $2,000."},
 ]

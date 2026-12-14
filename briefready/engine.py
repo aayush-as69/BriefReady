@@ -31,9 +31,10 @@ _DELIV_RX = [(t, re.compile(_WRAP % src, re.I)) for t, src in DELIVERABLE_TYPES]
 _REQUEST_VERBS = re.compile(
     r"\b(?:build|create|design|develop|make|need|needs|want|wants|looking|require|requires|edit|write|produce|set up|setup|launch|"
     r"redesign|revamp|do|work on|deliver|prepare|craft|get|order|help|improve|optimi[sz]e|fix|update|manage|run|shoot|film|record|"
-    r"cut|animate|translate|migrate|wanted|needed|required|can you|could you|please|would like|interested in|hire|hiring)\b", re.I)
+    r"cut|animate|translate|migrate|wanted|needed|required|can you|could you|please|would like|interested in|hire|hiring|"
+    r"chahiye|chaiye|chahie|banana|banwana|banwani|banwane|bana|banao|banaiye|banwa|karwana|chahte|chahta|chahti|zarurat|zaroorat)\b", re.I)
 _PROVIDER_BEFORE = re.compile(
-    r"(?:provide|supply|send|share|have|has|own|give|upload|attach|existing|current|old|already|my own|our own|got|access to|access)\W+(?:\w+\W+){0,3}$", re.I)
+    r"(?:provide|supply|send|share|have|has|own|give|upload|attach|existing|current|old|already|my own|our own|got|access to|access|paas)\W+(?:\w+\W+){0,3}$", re.I)
 _QTY_BEFORE = re.compile(r"(%s)\s+((?:[\w'-]+\s+){0,2})$" % extract.NUM_TOKEN, re.I)
 
 _FEATURES = (r"log[- ]?in|sign[- ]?(?:up|in)|user accounts?|customer accounts?|registration|authentication|member(?:s)? area|"
@@ -62,15 +63,26 @@ _PAGE_NAMES = (r"home|about(?: us)?|contact(?: us)?|services|pricing|blog|faq|sh
                r"products|menu|booking|checkout|cart|login|dashboard|profile|settings|search|careers|news|events|privacy policy")
 _PAGE_NAME_RX = re.compile(_WRAP % _PAGE_NAMES, re.I)
 _PAGE_LIST_BEFORE = re.compile(r"(?<![\w-])(?:%s)(?:\s*(?:,|and|&)\s*(?:%s))+\s+(?:pages?|screens?)(?![\w-])" % (_PAGE_NAMES, _PAGE_NAMES), re.I)
-_PAGE_LIST_AFTER = re.compile(r"(?<![\w-])(?:pages?|screens?)(?:\s+for\s+(?:the|my|our)\s+\w+)?\s*(?:like|such as|including|:)\s*(?P<names>(?:%s)(?:\s*(?:,|and|&)\s*(?:%s))*)(?![\w-])" % (_PAGE_NAMES, _PAGE_NAMES), re.I)
-_NEGATION = re.compile(r"(?<![\w-])(?:no|without|not|never|don'?t need|do not need)\s+(?:(?:a|an|any|the|online|user)\s+)?$", re.I)
+_PAGE_LIST_AFTER = re.compile(r"(?<![\w-])(?:pages?|screens?)(?:\s+chahiye)?(?:\s+for\s+(?:the|my|our)\s+\w+)?\s*(?:like|such as|including|:)\s*(?P<names>(?:%s)(?:\s*(?:,|and|aur|&)\s*(?:%s))*)(?![\w-])" % (_PAGE_NAMES, _PAGE_NAMES), re.I)
+_NEGATION = re.compile(r"(?<![\w-])(?:no|without|not|never|don'?t need|do not need|bina)\s+(?:(?:a|an|any|the|online|user)\s+)?$", re.I)
+# Hinglish puts the negation after the thing: "online payment nahi chahiye", "login ki zarurat nahi hai".
+_NEG_AFTER = re.compile(
+    r"\s+(?:(?:option|feature|system|section|wala|waala|wali|waali|ka|ki|ke)\s+)?(?:"
+    r"(?:koi\s+)?(?:zarurat|zaroorat|jarurat|need)\s+(?:nahi|nahin|nai)(?:\s+hai)?|"
+    r"(?:nahi|nahin|nai)\s+(?:chahiye|chaiye|chahie|hona\s+chahiye|chahte|chahta|chahti|chahenge|dalna|lagana|rakhna)|"
+    r"mat\s+(?:dalna|lagana|rakhna|banana|dalo|lagao|rakho))(?![\w-])", re.I)
+# English "don't need a mobile app" in front of a deliverable (bare "no" is left alone: "no website yet").
+_DELIV_NEGATION = re.compile(r"(?<![\w-])(?:don'?t|do\s+not|doesn'?t|does\s+not)\s+need\s+(?:(?:a|an|any|the)\s+)?$", re.I)
+_REQ_HI = re.compile(
+    r"(?<![\w-])(?:(?:hona|honi|hone|karna|chalna|dikhna|aana|milna)\s+)?(?:chahiye|chaiye|chahie)(?![\w-])"
+    r"|(?<![\w-])(?:zaruri|zaroori|jaruri)\s+hai(?![\w-])", re.I)
 _NAMED_PAGE_RX = re.compile(r"(?<![\w-])(?:%s)\s+(?:page|screen)s?(?![\w-])" % _PAGE_NAMES, re.I)
 
 _LIST_TRIGGER = re.compile(
     r"(?<![\w-])(?:including|includes?|features?\s*:|features? (?:like|such as)|should (?:have|include)|must (?:have|include)|"
     r"needs? to (?:have|include)|functionality (?:like|such as|for))\s*:?", re.I)
 _BULLET = re.compile(r"[ \t]*(?:[-*\u2022\u25cf]+|\d{1,2}[.)])[ \t]+")
-_SPLIT_LIST = re.compile(r"\s*(?:,|;|\band\b|&|\+|/)\s*", re.I)
+_SPLIT_LIST = re.compile(r"\s*(?:,|;|\band\b|\baur\b|&|\+|/)\s*", re.I)
 
 _CONTENT_NOUNS = re.compile(
     r"\b(?:content|text|copy|copywriting|images?|photos?|pictures?|footage|videos?|logo|brand|assets?|script|descriptions?|"
@@ -155,13 +167,20 @@ def find_deliverables(text, sentences):
                     s = new_s
             if not (_REQUEST_VERBS.search(sent["text"]) or sent is sentences[0] or s == sent["start"]):
                 continue  # a bare mention ('use it on packaging') is not a request for that deliverable
-            cands.append((s, e, t, order))
+            neg, after = _DELIV_NEGATION.search(text[max(0, s - 30):s]), _NEG_AFTER.match(text, e)
+            if neg:
+                cands.append((max(0, s - 30) + neg.start(), e, t, order, True))
+                continue
+            if after:
+                cands.append((s, after.end(), t, order, True))
+                continue
+            cands.append((s, e, t, order, False))
     cands.sort(key=lambda c: (c[0], -(c[1] - c[0]), c[3]))
     out, last_end = [], -1
-    for s, e, t, _ in cands:
+    for s, e, t, _, excluded in cands:
         if s < last_end:
             continue
-        out.append({"start": s, "end": e, "type": t})
+        out.append({"start": s, "end": e, "type": t, "excluded": excluded})
         last_end = e
     return out
 
@@ -203,6 +222,9 @@ def extract_items(text, doc="request", reference_date=None):
     delivs = find_deliverables(text, sentences)
     types = []
     for d in delivs:
+        if d["excluded"]:  # "app nahi chahiye" / "we don't need a mobile app": a statement, not a deliverable
+            c.add("confirmed", "deliverables", "exclusion", d["start"], d["end"])
+            continue
         if d["type"] not in types:
             types.append(d["type"])
         c.add("confirmed", "deliverables", "deliverable", d["start"], d["end"], project_type=d["type"])
@@ -244,8 +266,11 @@ def extract_items(text, doc="request", reference_date=None):
             if m.group(0).lower() in _SOCIAL and any(t in taxonomy.SOFTWARE for t in types):
                 category = "integrations"
             neg = _NEGATION.search(text[max(0, m.start() - 22):m.start()])
+            after = _NEG_AFTER.match(text, m.end())
             if neg:
                 c.add("confirmed", category, "exclusion", max(0, m.start() - 22) + neg.start(), m.end())
+            elif after:
+                c.add("confirmed", category, "exclusion", m.start(), after.end())
             else:
                 c.add("confirmed", category, "technology", m.start(), m.end())
 
@@ -262,8 +287,11 @@ def extract_items(text, doc="request", reference_date=None):
         if any(s.start() <= m.start() and m.end() <= s.end() for s in _EXISTING_SYSTEM.finditer(text)):
             continue
         neg = _NEGATION.search(text[max(0, m.start() - 22):m.start()])
+        after = _NEG_AFTER.match(text, m.end())
         if neg:  # an explicit exclusion is a checkable statement of its own
             c.add("confirmed", "features", "exclusion", max(0, m.start() - 22) + neg.start(), m.end())
+        elif after:
+            c.add("confirmed", "features", "exclusion", m.start(), after.end())
         else:
             c.add("confirmed", "features", "feature", m.start(), m.end())
 
@@ -404,6 +432,22 @@ def _extract_clauses(c, text):
               explanation="This is phrased as a requirement, but nothing in it is specific enough to be checked.",
               why_it_matters="A requirement that cannot be checked cannot be accepted or rejected objectively.",
               question="You wrote \u201c%s\u201d. Could you describe what this means in practice, so we can check it?" % clause)
+
+
+    for m in _REQ_HI.finditer(text):
+        if re.search(r"(?:nahi|nahin|nai|mat)\s+$", text[max(0, m.start() - 7):m.start()], re.I):
+            continue  # "nahi chahiye" is an exclusion, never a requirement
+        start = max(text.rfind(ch, 0, m.start()) for ch in ".!?\n;,") + 1
+        start = max(start, m.start() - 110)
+        while start < m.start() and text[start].isspace():
+            start += 1
+        clause = text[start:m.end()]
+        if len(clause.split()) < 3 or lexicon.find_vague(clause):
+            continue
+        c.add("unclear", _quality_category(clause), "requirement", start, m.end(), priority="medium",
+              explanation="This is phrased as a requirement, but nothing in it is specific enough to be checked.",
+              why_it_matters="A requirement that cannot be checked cannot be accepted or rejected objectively.",
+              question="You wrote “%s”. Could you describe what this means in practice, so we can check it?" % clause)
 
 
 # ------------------------------------------------------------------ dedupe

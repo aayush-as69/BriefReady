@@ -50,6 +50,11 @@ def _month_index(token):
 
 
 # ---------------------------------------------------------------- dates
+_HOLIDAYS = (r"diwali|deepavali|holi|eid|ramadan|navratri|dussehra|ganesh chaturthi|raksha bandhan|rakhi|christmas|xmas|"
+             r"new year(?:'s)?|easter|thanksgiving|black friday|cyber monday|chinese new year|lunar new year|hanukkah|"
+             r"valentine'?s(?: day)?|mother'?s day|father'?s day|halloween")
+_HI_UNITS = {"din": "day", "dino": "day", "dinon": "day", "hafte": "week", "hafta": "week", "hafton": "week",
+             "mahina": "month", "mahine": "month", "mahino": "month", "mahinon": "month", "ghanta": "hour", "ghante": "hour"}
 _DATE_PATTERNS = [
     ("iso", re.compile(r"(?<![\w/])(\d{4})-(\d{2})-(\d{2})(?![\w/])")),
     ("numeric", re.compile(r"(?<![\w/.-])(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})(?![\w/-])(?!\.\d)")),
@@ -59,8 +64,12 @@ _DATE_PATTERNS = [
     ("period_end", re.compile(r"(?<![\w-])(?:by\s+)?(?:the\s+)?(?:end|middle|start|beginning) of (?:the\s+)?(?:(%s)|week|month|quarter|year|day)(?![\w-])" % MONTH_RE, re.I)),
     ("weekday", re.compile(r"(?<![\w-])(?:(?:by|before|until|on|this|next|coming|every)\s+)?(%s)(?![\w-])" % WEEKDAY_RE, re.I)),
     ("quarter", re.compile(r"(?<![\w-])(?:(?:by|before|in|until|end of|during)\s+)?(?:the\s+)?(?:Q[1-4]|(?:first|second|third|fourth|1st|2nd|3rd|4th) quarter)(?:\s+(?:of\s+)?(\d{4}))?(?![\w-])", re.I)),
-    ("holiday", re.compile(r"(?<![\w-])(?:by|before|until|for|ahead of|in time for)\s+(?:the\s+)?(?:diwali|holi|eid|ramadan|christmas|xmas|new year(?:'s)?|easter|thanksgiving|black friday|cyber monday|chinese new year|lunar new year|hanukkah|valentine'?s(?: day)?|mother'?s day|father'?s day|halloween)(?:\s+(\d{4}))?(?![\w-])", re.I)),
+    ("holiday", re.compile(r"(?<![\w-])(?:by|before|until|for|ahead of|in time for)\s+(?:the\s+)?(?:%s)(?:\s+(\d{4}))?(?![\w-])" % _HOLIDAYS, re.I)),
+    # Hinglish: "Diwali se pehle" (before Diwali), "Holi tak" (by Holi), "Eid ke liye" (for Eid)
+    ("holiday", re.compile(r"(?<![\w-])(?:%s)(?:\s+(\d{4}))?\s+(?:se\s+(?:pehle|pahle|pehele|phle)|ke\s+(?:pehle|pahle|pehele|phle)|tak|ke\s+liye)(?![\w-])" % _HOLIDAYS, re.I)),
     ("relative", re.compile(r"(?<![\w-])(?:by\s+)?(?:today|tonight|tomorrow|day after tomorrow|next week|this week|next month|this month|next quarter|this weekend|next weekend|over the weekend|eod|end of day|first thing tomorrow)(?![\w-])", re.I)),
+    # Hinglish durations: "10 din mein" (within 10 days), "2-3 hafte mein", "1 mahine ke andar"
+    ("duration_hi", re.compile(r"(?<![\w-])(\d{1,3})(?:\s*(?:-|to)\s*(\d{1,3}))?\s+(%s)\s+(?:mein|me|mai|ke\s+andar|tak)(?![\w-])" % "|".join(_HI_UNITS), re.I)),
     ("duration", re.compile(r"(?<![\w-])(?:(within|in|over|after|by|for|under)\s+(?:the next\s+|about\s+|around\s+|approximately\s+)?)?(%s)(?:\s*(?:-|to)\s*(%s))?[- ]+(%s)(?![\w-])" % (NUM_TOKEN, NUM_TOKEN, UNIT_RE), re.I)),
 ]
 _DEADLINE_PREFIX = re.compile(r"^(?:by|before|until|due|within|in|under)\b", re.I)
@@ -97,7 +106,11 @@ def _normalise_date(kind, m, quote):
     if kind == "relative":
         return re.sub(r"^by\s+", "", q).strip()
     if kind in ("quarter", "holiday"):
+        q = re.sub(r"\s+(?:se|ke)\s+(?:pehle|pahle|pehele|phle)$|\s+tak$|\s+ke\s+liye$", "", q)
         return re.sub(r"^(?:by|before|in|until|end of|during|for|ahead of|in time for)\s+(?:the\s+)?", "", q).strip()
+    if kind == "duration_hi":
+        unit = _HI_UNITS[m.group(3).lower()]
+        return "%s%s %s" % (int(m.group(1)), ("-%s" % int(m.group(2))) if m.group(2) else "", unit)
     if kind == "duration":
         low = parse_number(m.group(2))
         high = parse_number(m.group(3)) if m.group(3) else None
@@ -133,6 +146,8 @@ def find_dates(text):
             is_deadline = bool(_DEADLINE_PREFIX.match(quote)) or kind in ("relative", "iso", "period_end", "absolute", "month_year", "numeric", "weekday", "quarter", "holiday")
             if kind == "duration":
                 is_deadline = bool(m.group(1) and m.group(1).lower() in ("within", "in", "by", "under", "over"))
+            if kind == "duration_hi":
+                kind, is_deadline = "duration", True  # "mein" / "ke andar" / "tak" all bound the delivery
             found.append({"quote": quote, "start": m.start(), "end": m.end(), "type": kind, "value": value, "is_deadline": is_deadline})
     found.sort(key=lambda d: (d["start"], -(d["end"] - d["start"])))
     out, last_end = [], -1
@@ -197,12 +212,12 @@ def find_quantities(text):
 
 # --------------------------------------------------------------- budget
 _CUR = r"(?:USD|US\$|AUD|CAD|EUR|GBP|INR|PKR|AED|NGN|Rs\.?|\$|\u20ac|\u00a3|\u20b9)"
-_AMT = r"\d[\d,]*(?:\.\d+)?\s?(?:k|K|m|M|lakhs?|crores?|thousand|million)?(?![\w])"
+_AMT = r"\d[\d,]*(?:\.\d+)?\s?(?:k|K|m|M|lakhs?|crores?|thousand|million|hazaa?r|hajaa?r)?(?![\w])"
 _INDIAN_UNIT = r"(?:lakhs?|lacs?|crores?)"
 _BUDGET_PATTERNS = [
     re.compile(r"(?<![\w])%s\s?%s(?:\s?(?:-|\u2013|to)\s?%s?%s)?" % (_CUR, _AMT, _CUR, _AMT), re.I),
-    re.compile(r"(?<![\w$])%s(?:\s?(?:-|\u2013|to)\s?%s)?\s?(?:USD|dollars?|euros?|pounds?|rupees?|INR|EUR|GBP|bucks)(?![\w])" % (_AMT, _AMT), re.I),
-    re.compile(r"(?<![\w])budget\s*(?:is|of|:|around|about|approximately|up to|under|max(?:imum)?|limit(?: is)?)?\s*(?:of\s+)?\d[\d,]*(?:\.\d+)?\s?[kKmM]?(?![\w])", re.I),
+    re.compile(r"(?<![\w$])%s(?:\s?(?:-|\u2013|to)\s?%s)?\s?(?:USD|dollars?|euros?|pounds?|rupees?|rupaye|rupay|rupiye|rupiya|INR|EUR|GBP|bucks)(?![\w])" % (_AMT, _AMT), re.I),
+    re.compile(r"(?<![\w])budget\s*(?:is|of|:|around|about|approximately|up to|under|max(?:imum)?|limit(?: is)?)?\s*(?:of\s+)?\d[\d,]*(?:\.\d+)?\s?(?:[kKmM]|thousand|million|hazaa?r|hajaa?r)?(?![\w])", re.I),
     # "1-2 lakhs", "5 crore", "between 1 and 2 lakhs": units that only ever mean money.
     re.compile(r"(?<![\w$])(?:between\s+)?\d[\d,]*(?:\.\d+)?(?:\s?(?:-|\u2013|to|and)\s?\d[\d,]*(?:\.\d+)?)?\s?%s(?![\w])" % _INDIAN_UNIT, re.I),
     # "I can pay 800", "we can spend up to 2k": a money verb right before a bare number
@@ -211,17 +226,19 @@ _BUDGET_PATTERNS = [
     re.compile(r"(?<![\w])between\s+%s?\s?\d[\d,]*(?:\.\d+)?\s?[kKmM]?\s+and\s+%s?\s?\d[\d,]*(?:\.\d+)?\s?[kKmM]?(?![\w])" % (_CUR, _CUR), re.I),
 ]
 _NEEDS_CONTEXT = len(_BUDGET_PATTERNS) - 1  # index of the bare "between X and Y" pattern
-_BUDGET_CONTEXT = re.compile(r"\b(?:budget|pay|paying|price|cost|spend|afford|fee|rate|charge|quote|under|up to|upto|max|maximum|around|approximately|total|fixed|flat|worth)\b", re.I)
+_BUDGET_CONTEXT = re.compile(r"\b(?:budget|pay|paying|price|cost|spend|afford|fee|rate|charge|quote|under|up to|upto|max|maximum|around|approximately|total|fixed|flat|worth|"
+                             r"kharcha|kharch|daam|paisa|paise|lagbhag|takriban)\b", re.I)
 _CODES = {"$": "USD", "usd": "USD", "us$": "USD", "\u20ac": "EUR", "eur": "EUR", "euro": "EUR", "euros": "EUR", "\u00a3": "GBP", "gbp": "GBP",
           "pound": "GBP", "pounds": "GBP", "\u20b9": "INR", "inr": "INR", "rs": "INR", "rs.": "INR", "rupee": "INR", "rupees": "INR",
+          "rupaye": "INR", "rupay": "INR", "rupiye": "INR", "rupiya": "INR",
           "aud": "AUD", "cad": "CAD", "pkr": "PKR", "aed": "AED", "ngn": "NGN", "dollar": "USD", "dollars": "USD", "bucks": "USD"}
-_MULT = {"k": 1e3, "thousand": 1e3, "m": 1e6, "million": 1e6, "lakh": 1e5, "lakhs": 1e5, "lac": 1e5, "lacs": 1e5,
+_MULT = {"k": 1e3, "thousand": 1e3, "hazar": 1e3, "hazaar": 1e3, "hajar": 1e3, "hajaar": 1e3, "m": 1e6, "million": 1e6, "lakh": 1e5, "lakhs": 1e5, "lac": 1e5, "lacs": 1e5,
          "crore": 1e7, "crores": 1e7}
 
 
 def _amounts(quote):
     raw = []
-    for m in re.finditer(r"(\d[\d,]*(?:\.\d+)?)\s?(k|m|lakhs?|lacs?|crores?|thousand|million)?(?![a-z])", quote, re.I):
+    for m in re.finditer(r"(\d[\d,]*(?:\.\d+)?)\s?(k|m|lakhs?|lacs?|crores?|thousand|million|hazaa?r|hajaa?r)?(?![a-z])", quote, re.I):
         try:
             v = float(m.group(1).replace(",", ""))
         except ValueError:
@@ -275,6 +292,12 @@ _NEGATIVE_PATTERNS = [
     ("technical_requirements", r"(?<![\w-])(?:no|(?:we|i)\s+(?:do\s+not|don't|don\u2019t)\s+have\s+(?:an?|any))\s+existing\s+(?:system|software|website|site|app|application|platform|database)s?(?![\w-])"),
     ("dependencies", r"(?<![\w-])no\s+(?:third[- ]party\s+)?dependencies(?![\w-])"),
     ("acceptance_criteria", r"(?<![\w-])no\s+(?:specific\s+)?(?:acceptance\s+criteria|revisions?|revision\s+rounds?)(?![\w-])"),
+    # Hinglish: "koi jaldi nahi hai" (no rush), "koi deadline nahi", "budget flexible hai", "budget ki koi limit nahi"
+    ("deadline_milestones", r"(?<![\w-])(?:koi\s+)?(?:jaldi|jaldbazi|rush|hurry)\s+(?:nahi|nahin|nai)(?:\s+hai)?(?![\w-])"),
+    ("deadline_milestones", r"(?<![\w-])koi\s+(?:fixed\s+|specific\s+|pakki\s+)?(?:deadline|date)\s+(?:nahi|nahin|nai)(?:\s+hai)?(?![\w-])"),
+    ("deadline_milestones", r"(?<![\w-])deadline\s+(?:flexible|fix\s+(?:nahi|nahin)|fixed\s+(?:nahi|nahin))(?:\s+hai)?(?![\w-])"),
+    ("budget", r"(?<![\w-])budget\s+(?:flexible|fix\s+(?:nahi|nahin)|fixed\s+(?:nahi|nahin))(?:\s+hai)?(?![\w-])"),
+    ("budget", r"(?<![\w-])budget\s+(?:ki|ka)\s+(?:koi\s+)?(?:limit|tension|chinta|problem)\s+(?:nahi|nahin|nai)(?:\s+hai)?(?![\w-])"),
 ]
 _NEGATIVE_RX = [(cat, re.compile(src, re.I)) for cat, src in _NEGATIVE_PATTERNS]
 

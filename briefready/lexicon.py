@@ -136,6 +136,35 @@ LEXICON = [
        "You mentioned \u201c{term}\u201d. How many exactly?", raw=True, resolver=_quantity_resolver),
 ]
 
+# Early Hinglish support (romanised Hindi mixed with English, as clients write it on WhatsApp).
+# Devanagari script and full Hindi are not covered. "koi jaldi nahi" (no rush) is a negative
+# answer in extract.py, so the timing pattern refuses "jaldi" right after "koi" or before "nahi".
+_HI_STYLE_ADJ = (r"modern|achh?a|accha|badhiya|badiya|simple|clean|premium|stylish|classy|fancy|sundar|mast|"
+                 r"professional|unique|attractive|cool|sleek|elegant|minimal|trendy|colou?rful|fresh")
+LEXICON += [
+    _e("hi_timing", "timing",
+       r"(?<![\w-])(?<!koi )(?:jald\s+se\s+jald|jaldi\s+se\s+jaldi|jitna\s+jaldi\s+ho\s+sake|jaldi(?:\s+se)?|"
+       r"turant|fatafat|abhi\s+ke\s+abhi)(?![\w-])(?!\s+(?:nahi|nahin|nai)\b)",
+       "deadline_milestones", "high",
+       "“{term}” signals urgency but gives no date or time frame that anyone could check.",
+       "Without a date the work cannot be scheduled, and “{term}” may mean tomorrow to the client and next month to you.",
+       "You mentioned “{term}”. What exact date do you need the final delivery by?", raw=True),
+    _e("hi_style", "design",
+       r"(?<![\w-])(?:kuch\s+|ekdum\s+|thoda\s+|bahut\s+)?(?:%s)\s+(?:sa|si|se)(?![\w-])|(?<![\w-])(?:badhiya|badiya|zabardast|jhakaas|sundar)(?![\w-])" % _HI_STYLE_ADJ,
+       "design_branding", "medium",
+       "“{term}” is a matter of taste. Two people can picture completely different results.",
+       "Style words are the most common source of 'this is not what I imagined' feedback after the first draft.",
+       "You described it as “{term}”. Could you share two or three examples you like, or preferred colours and styles?",
+       raw=True),
+    _e("hi_usability", "usability",
+       r"(?<![\w-])(?:achh?e|acche|badhiya|sahi|smooth(?:ly)?|aaram)\s+se(?:\s+(?:chal(?:na|ni|ne|e|ega|egi)|kaam\s+kar(?:na|e|ega|egi)|use\s+ho))?(?![\w-])",
+       "acceptance_criteria", "medium",
+       "“{term}” describes an experience, not a requirement that can be tested.",
+       "It cannot be checked at hand-over, so it invites disagreement about whether the work is finished.",
+       "When you say “{term}”, what should a user be able to do easily - and how would we know it works for them?",
+       raw=True),
+]
+
 LEXICON_BY_ID = {e["id"]: e for e in LEXICON}
 
 

@@ -210,12 +210,16 @@ def interpret_date(d, text, ref):
 
 
 # ----------------------------------------------------------------- money
-_ESTIMATE = re.compile(r"\b(?:around|about|approximately|approx\.?|roughly|circa|ca\.|ballpark|estimated|est\.|or\s+so|ish|give\s+or\s+take|tentative(?:ly)?|flexible)\b|~|-ish\b", re.I)
+_ESTIMATE = re.compile(r"\b(?:around|about|approximately|approx\.?|roughly|circa|ca\.|ballpark|estimated|est\.|or\s+so|ish|give\s+or\s+take|tentative(?:ly)?|flexible|"
+                       r"lagbhag|lag\s+bhag|takriban|kareeb|karib|aas\s*paas)\b|~|-ish\b", re.I)
 _MAXIMUM = re.compile(r"\b(?:max(?:imum)?|up\s*to|upto|under|below|no\s+more\s+than|not\s+(?:to\s+)?(?:exceed|more\s+than)|at\s+most|cap(?:ped)?|ceiling|limit)\b", re.I)
 _MINIMUM = re.compile(r"\b(?:at\s+least|minimum|min\.?|starting\s+(?:at|from)|from)\b", re.I)
 _FIXED = re.compile(r"\b(?:fixed|exactly|flat|firm|final|set)\b", re.I)
-_QUALIFIER_BEFORE = re.compile(r"(?:(?:around|about|approximately|approx\.?|roughly|circa|max(?:imum)?|up\s*to|upto|under|"
+_QUALIFIER_BEFORE = re.compile(r"(?:(?:around|about|approximately|approx\.?|roughly|circa|lagbhag|takriban|max(?:imum)?|up\s*to|upto|under|"
                                r"at\s+least|at\s+most|no\s+more\s+than|minimum|between)\s+|~\s?)$", re.I)
+
+
+_TAK_AFTER = re.compile(r"\s*(?:rupees?|rupaye|rs\.?)?\s*(?:tak|max)\b", re.I)  # Hinglish "50k tak" = up to 50k
 
 
 def widen_with_qualifier(text, start):
@@ -235,7 +239,7 @@ def interpret_budget(b, text, sentence_text):
         btype = "range"
     elif _ESTIMATE.search(around):
         btype = "estimate"
-    elif _MAXIMUM.search(around):
+    elif _MAXIMUM.search(around) or _TAK_AFTER.match(text, b["end"]):
         btype = "maximum"
     elif _MINIMUM.search(text[max(0, b["start"] - 20):b["start"]]):
         btype = "minimum"
@@ -270,7 +274,7 @@ def interpret_budget(b, text, sentence_text):
 # ---------------------------------------------------------------- counts
 _VAGUE_COUNT = re.compile(r"(?:a\s+few|few|several|some|many|a\s+couple\s+of|a\s+handful\s+of|hundreds\s+of|thousands\s+of|"
                           r"dozens\s+of|lots\s+of|a\s+lot\s+of|tons\s+of|numerous|countless|a\s+bunch\s+of)\s+$", re.I)
-_APPROX_COUNT = re.compile(r"(?:about|around|approximately|approx\.?|roughly|nearly|almost|over|more\s+than|less\s+than|"
+_APPROX_COUNT = re.compile(r"(?:about|around|approximately|approx\.?|roughly|lagbhag|takriban|nearly|almost|over|more\s+than|less\s+than|"
                            r"fewer\s+than|under|up\s+to|at\s+least|at\s+most|maximum\s+of|max\.?|~)\s*$", re.I)
 
 
