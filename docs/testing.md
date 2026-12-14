@@ -58,6 +58,21 @@ cd /tmp && npm i jsdom axe-core && cd - && NODE_PATH=/tmp/node_modules python -m
 | Exports preserve classification rules | `test_export_preserves_classification_and_tbc`, `test_export_labels_user_added…` |
 | Whole workflow works without an API key | all suites run with no key; `test_works_without_api_key_and_never_claims_ai` |
 
+## Live-model run (14 December 2026)
+
+`python scripts/evaluate_model.py --live --write` against `glm-5.3-flash` through BharatCode's OpenAI-compatible API
+(`AI_PROVIDER=openai`), all 66 corpus requests, answers recorded in `evaluation-runs/`. Full results in
+[model-evaluation.md](model-evaluation.md):
+
+- Checks passed: rules engine 589/589, live model + rules safety net 543/589 (92.2%), live model alone 529/589 (89.8%).
+- Evidence integrity held: 229 of 229 confirmed items have an exact, verified quote, and re-verification found nothing to
+  fix in 66 of 66 requests. 16 of 287 proposals (5.6%) were dropped before verification and 33 were demoted to Unclear.
+- The model found 89 items the rules did not, but on this synthetic corpus it did not pass any check the rules failed.
+  Its main weaknesses: it confirmed some values the corpus expects to stay Unclear (an unlabelled “£300 and £500” range,
+  “€1.500”, “2-3 lakhs”, “before Diwali”), and it missed some vague wording and tensions.
+- Median latency 3.1 s per request, slowest 9.1 s. 53,831 tokens in and 13,950 out. BharatCode is flat-rate, so no cost per run.
+- Rules-only stays the default.
+
 ## Results recorded for the Round 3 features
 
 - `python -m pytest` with jsdom, axe-core, Playwright 1.63 + Chromium and `pdftotext`: **452 passed, 0 failed**

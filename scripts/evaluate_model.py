@@ -55,7 +55,11 @@ def main(argv=None):
         transport, source = model_eval.Replay(args.replay), "replay"
         with open(args.replay, encoding="utf-8") as fh:
             first = next((json.loads(line) for line in fh if line.strip()), {})
-        model = first.get("model", model)
+        if first.get("model") and first["model"] != model:
+            print("These answers were recorded with model %s, but the current settings select %s, so no request "
+                  "would match. Set the same model (ANTHROPIC_MODEL, or AI_PROVIDER=openai with AI_MODEL) and run "
+                  "again." % (first["model"], model), file=sys.stderr)
+            return 2
     else:
         transport, source, model = model_eval.simulated_model, "simulated", "simulated"
 

@@ -24,7 +24,7 @@ BriefReady is built so that what it misses shows up as **Missing** or **Unclear*
 - **Sign-offs are recorded, not verified.** The person using the app records who signed off; BriefReady can't check that person's identity. The audit log's hash chain detects edits made outside the app, but it is not a cryptographic signature.
 - **Draft recovery** is not encrypted.
 - The **rate limiter** keeps its counts in memory, separately in each server process.
-- The **AI modes** are tested with fake transports (schema validation, made-up quotations, masking, refusals, fallback) and a scripted stand-in model. The quality harness for live-model extraction is ready, but [its report](model-evaluation.md) says plainly whether a live run has been recorded yet.
+- The **AI modes** are tested with fake transports (schema validation, made-up quotations, masking, refusals, fallback) and a scripted stand-in model. One live run has been recorded, with `glm-5.3-flash` through an OpenAI-compatible API ([report](model-evaluation.md)): every Confirmed quote stayed exact and verified, but the model scored below the rules engine on this synthetic corpus and confirmed some values the rules keep Unclear. No Anthropic model has been measured yet.
 
 ## Browser support
 
@@ -51,5 +51,5 @@ by a jsdom run with the newer features removed, not by running those browsers.
 - Numbered answers in replies ("1. … 2. …")
 - Recognising more ways people phrase corrections
 - A larger evaluation corpus built from real client messages, collected with consent and anonymised
-- A recorded live-model run in [model-evaluation.md](model-evaluation.md), and a decision on whether live-model
-  extraction should ever be the default
+- Live runs with more models (including Claude) in [model-evaluation.md](model-evaluation.md), and a decision on whether
+  live-model extraction should ever be the default
