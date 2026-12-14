@@ -203,3 +203,13 @@ def test_reply_dates_use_the_analysis_reference_date():
 def test_absurdly_long_numbers_do_not_crash_budget_parsing():
     assert extract._amounts("₹" + "9" * 400) == []
     assert service.analyze("Budget ₹" + "9" * 4000)["items"] is not None
+
+
+def test_range_with_currency_on_both_sides_is_one_unclear_budget():
+    from briefready import service
+    r = service.analyze("Looking for a logo and business cards. Somewhere between £300 and £500. Need it in 2 weeks.")
+    budget = [i for i in r["items"] if i["category"] == "budget" and i["label"] != "missing"]
+    assert [(i["label"], i["quote"]) for i in budget] == [("unclear", "between £300 and £500")]
+    # without money in the words and without a budget word, "between" stays a count, not a budget
+    r = service.analyze("We need between 2 and 3 pages.")
+    assert not [i for i in r["items"] if i["category"] == "budget" and i["label"] != "missing"]

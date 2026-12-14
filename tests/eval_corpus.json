@@ -54,15 +54,12 @@
      "in 2 weeks"
     ],
     "unclear": [
-     "£300",
-     "£500"
+     "between £300 and £500"
     ],
     "not_confirmed": [
      "£300",
+     "£500",
      "for a logo"
-    ],
-    "known_gaps": [
-     "“between £300 and £500” is read as two separate amounts, not one range, because the sentence has no budget word."
     ]
    }
   },

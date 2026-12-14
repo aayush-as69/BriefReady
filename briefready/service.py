@@ -42,11 +42,21 @@ def _model_extraction(text, rule_items, types, transport, safety_net=True):
     silently kept. Where model and rules quote the same text with the same reading, the
     rules item is kept because it carries the parsed date, money or count. With
     ``safety_net`` the rules fill in anything the model said nothing about.
+
+    Rules veto: when the model calls something Confirmed but the rules engine reads the same
+    words as ambiguous (an approximate budget, a range, a relative or holiday date, a vague
+    count), the rules' Unclear item and its question are kept instead. A model can add
+    items, but it cannot settle what the rules found ambiguous.
     """
     meta = {}
     proposed, rejected = ai_mod.propose_items(text, transport, purpose="extract", meta=meta)
-    kept, agreed = [], 0
+    kept, agreed, vetoes = [], 0, []
     for p in proposed:
+        if p["label"] == "confirmed":
+            unclear = [r for r in rule_items if r["label"] == "unclear" and p["start"] < r["end"] and r["start"] < p["end"]]
+            if unclear:
+                vetoes += [r for r in unclear if r not in vetoes]
+                continue
         twin = next((r for r in rule_items if r["category"] == p["category"] and r["label"] == p["label"]
                      and p["start"] < r["end"] and r["start"] < p["end"]), None)
         if twin is not None:
@@ -60,14 +70,16 @@ def _model_extraction(text, rule_items, types, transport, safety_net=True):
                                           and p["start"] < r["end"] and r["start"] < p["end"] for p in proposed)]
     for r in twins:
         r["source"] = "rules+model"
-    rest = [r for r in rule_items if r not in twins and not _overlaps_any(r, kept)] if safety_net else []
-    combined = _assemble(twins + kept + rest, types)
+    vetoes = [r for r in vetoes if r not in twins]
+    kept = [p for p in kept if not _overlaps_any(p, vetoes)]
+    rest = [r for r in rule_items if r not in twins and r not in vetoes and not _overlaps_any(r, kept)] if safety_net else []
+    combined = _assemble(twins + vetoes + kept + rest, types)
     verified, report = verifier.verify_items(text, combined)
     demoted = [f for f in report["failures"] if f["outcome"] == "demoted"
                and any(i["id"] == f["item_id"] and i.get("source") == "ai" for i in combined)]
     meta.update({
         "kept": len(kept) + len(twins), "agreed_with_rules": agreed, "model_only": len(kept),
-        "rules_safety_net": len(rest), "rejected": rejected[:50], "demoted": len(demoted),
+        "rules_safety_net": len(rest), "rules_veto": len(vetoes), "rejected": rejected[:50], "demoted": len(demoted),
     })
     return verified, report, meta
 
@@ -101,7 +113,7 @@ def analyze(text, use_ai=False, ai_transport=None, reference_date=None, mode=Non
                 verified, report, model_report = _model_extraction(text, [dict(r) for r in rule_items], types, ai_transport, safety_net)
                 mode = "model"
                 n_rej = len(model_report["rejected"])
-                note = ("Claude extracted %d item(s); %d agreed with the rules engine. %d proposal(s) were dropped because the quote "
+                note = ("The AI model extracted %d item(s); %d agreed with the rules engine. %d proposal(s) were dropped because the quote "
                         "was not in the request word for word, and %d were demoted to Unclear by the verifier."
                         % (model_report["kept"], model_report["agreed_with_rules"], n_rej, model_report["demoted"]))
                 if n_rej:

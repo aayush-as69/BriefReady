@@ -141,6 +141,7 @@ def run(cases, transport):
         integ["agreed"] += rep["agreed_with_rules"]
         integ["model_only"] += rep["model_only"]
         integ["safety_net"] += rep["rules_safety_net"]
+        integ["veto"] += rep.get("rules_veto", 0)
         confirmed = [i for i in first["items"] if i["label"] == "confirmed"]
         integ["confirmed"] += len(confirmed)
         integ["confirmed_exact"] += sum(1 for i in confirmed if text[i["start"]:i["end"]] == i["quote"] and i["verified"] is True)
@@ -208,6 +209,7 @@ def build_report(results, source, model, date, version, n_cases):
               "| Agreed with the rules engine (same text, same reading) | %d |" % integ["agreed"],
               "| Found only by the model | %d |" % integ["model_only"],
               "| Filled in by the rules safety net | %d |" % integ["safety_net"],
+              "| Kept Unclear by the rules veto (model said Confirmed, rules read it as ambiguous) | %d |" % integ["veto"],
               "| Confirmed items with an exact, verified quote | %d of %d |" % (integ["confirmed_exact"], integ["confirmed"]),
               "| Requests where re-verification found nothing to fix | %d of %d |" % (integ["reverify_clean"], integ["requests"])]
     lat = [c["latency_ms"] for c in calls if c.get("latency_ms") is not None]

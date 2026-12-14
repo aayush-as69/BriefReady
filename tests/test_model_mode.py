@@ -139,3 +139,26 @@ def test_live_report_without_key_sends_nothing(monkeypatch, capsys):
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     assert evaluate_model.main(["--live"]) == 2
     assert "nothing was sent" in capsys.readouterr().err
+
+
+def test_rules_veto_keeps_ambiguous_values_unclear():
+    text = "Logo and business cards. Budget around 2-3 lakhs. Need it before Diwali."
+    items = [{"label": "confirmed", "category": "budget", "text": "Budget 2-3 lakhs", "quote": "2-3 lakhs"},
+             {"label": "confirmed", "category": "deadline_milestones", "text": "Before Diwali", "quote": "before Diwali"},
+             {"label": "confirmed", "category": "deliverables", "text": "Business cards", "quote": "business cards"}]
+    for net in (True, False):
+        r = service.analyze(text, mode="model", ai_transport=_transport(items), safety_net=net)
+        conf = [i["quote"] for i in r["items"] if i["label"] == "confirmed"]
+        assert not any("lakhs" in q or "Diwali" in q for q in conf)
+        unclear = [i for i in r["items"] if i["label"] == "unclear"]
+        assert any("lakhs" in i["quote"] for i in unclear) and any("Diwali" in i["quote"] for i in unclear)
+        assert all(i["question"] for i in unclear)
+        assert "business cards" in conf
+        assert r["model_report"]["rules_veto"] >= 2
+
+
+def test_rules_veto_never_touches_clear_facts():
+    items = [{"label": "confirmed", "category": "features", "text": "Online menu", "quote": "online menu"}]
+    r = service.analyze(TEXT, mode="model", ai_transport=_transport(items))
+    assert r["model_report"]["rules_veto"] == 0
+    assert any(i["quote"] == "online menu" and i["label"] == "confirmed" for i in r["items"])

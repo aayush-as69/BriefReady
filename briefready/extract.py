@@ -401,7 +401,8 @@ def find_budget(text, sentences=None):
         for m in rx.finditer(text):
             if idx == _NEEDS_CONTEXT:
                 sent = sentence_at(sentences, m.start())
-                if not (sent and _BUDGET_CONTEXT.search(sent["text"])):
+                # "between 2 and 3" needs a budget word nearby; "between £300 and £500" names money itself.
+                if not (sent and _BUDGET_CONTEXT.search(sent["text"])) and not _currency(m.group(0)):
                     continue
             found.append((m.start(), m.end()))
     found.sort()
