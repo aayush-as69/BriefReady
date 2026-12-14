@@ -6,7 +6,6 @@
 
 Every fact is tied to the client's own words. Anything vague or undecided stays open, and comes with a question to ask.
 
-[![CI](https://github.com/aayush-as69/BriefReady/actions/workflows/ci.yml/badge.svg)](https://github.com/aayush-as69/BriefReady/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-17606f)](LICENSE)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-17606f)
 ![Flask 3](https://img.shields.io/badge/backend-Flask%203-17606f)
@@ -54,7 +53,7 @@ gaps with plausible guesses. BriefReady does the opposite and sorts everything i
 **Prerequisites:** Python 3.11 or later. Nothing else is required.
 
 ```bash
-git clone https://github.com/aayush-as69/BriefReady.git && cd BriefReady
+git clone https://gitlab.com/aayush669.as/BriefReady.git && cd BriefReady
 python3 -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 python app.py

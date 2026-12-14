@@ -7,7 +7,7 @@ This branch updates the Flask product based on `ae86f5a`. Run it locally to expl
 Use a separate checkout so any work in an existing clone stays intact. In Windows PowerShell with Python 3.11 or newer, run
 
 ```powershell
-git clone --single-branch --branch design/briefready-visual-overhaul https://github.com/aayush-as69/BriefReady.git BriefReady-design
+git clone --single-branch --branch design/briefready-visual-overhaul https://gitlab.com/aayush669.as/BriefReady.git BriefReady-design
 Set-Location BriefReady-design
 py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
