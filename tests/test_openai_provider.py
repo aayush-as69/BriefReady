@@ -60,6 +60,7 @@ def test_request_is_chat_completions_with_one_forced_tool(monkeypatch, openai_en
     req = fake.requests[0]
     assert req.full_url == "https://llm.example/api/v1/chat/completions"
     assert req.get_header("Authorization") == "Bearer " + KEY
+    assert req.get_header("User-agent").startswith("BriefReady/")  # gateways may 403 the default Python-urllib agent
     body = json.loads(req.data)
     assert body["model"] == "example-model"
     assert [m["role"] for m in body["messages"]] == ["system", "user"]
@@ -117,3 +118,24 @@ def test_settings_check_explains_a_bad_openai_setup():
     names = {n for _, n, _ in probs}
     assert {"AI_BASE_URL", "AI_API_KEY", "AI_MODEL"} <= names
     assert not any(KEY in m for _, _, m in diagnostics.config_problems({"AI_PROVIDER": "openai", "AI_API_KEY": KEY}))
+
+
+def test_eval_script_retries_rate_limits_only(monkeypatch):
+    from scripts import evaluate_model
+    monkeypatch.setattr(evaluate_model.time, "sleep", lambda s: None)
+    calls = []
+
+    def limited(payload):
+        calls.append(1)
+        if len(calls) < 3:
+            raise ai.AIError("AI request failed (HTTP 429).")
+        return "ok"
+    assert evaluate_model._patient(limited)({}) == "ok" and len(calls) == 3
+
+    def broken(payload):
+        calls.append(1)
+        raise ai.AIError("AI request failed (HTTP 500).")
+    calls.clear()
+    with pytest.raises(ai.AIError):
+        evaluate_model._patient(broken)({})
+    assert len(calls) == 1

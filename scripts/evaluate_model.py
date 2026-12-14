@@ -15,6 +15,7 @@ import json
 import os
 import re
 import sys
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -25,6 +26,21 @@ from briefready import __version__, ai, model_eval  # noqa: E402
 def _load(name):
     with open(os.path.join(ROOT, "tests", name), encoding="utf-8") as fh:
         return json.load(fh)
+
+
+def _patient(transport, tries=8):
+    """Retry a rate-limited call (HTTP 429), waiting longer each time. Free API tiers limit tokens per minute."""
+    def call(payload):
+        for attempt in range(1, tries + 1):
+            try:
+                return transport(payload)
+            except ai.AIError as exc:
+                if "HTTP 429" not in str(exc) or attempt == tries:
+                    raise
+                wait = min(10 * attempt, 60)
+                print("Rate limited; waiting %d s (attempt %d of %d)" % (wait, attempt, tries), file=sys.stderr)
+                time.sleep(wait)
+    return call
 
 
 def main(argv=None):
@@ -49,8 +65,11 @@ def main(argv=None):
             return 2
         os.makedirs(os.path.join(ROOT, "evaluation-runs"), exist_ok=True)
         record = os.path.join(ROOT, "evaluation-runs", "%s-%s.jsonl" % (re.sub(r"[^A-Za-z0-9._-]+", "_", model), today))
-        transport, source = model_eval.Recorder(ai._http_transport, record), "live"
-        print("Calling %s for %d requests; answers are saved to %s" % (model, len(cases), record), file=sys.stderr)
+        transport, source = model_eval.Recorder(_patient(ai._http_transport), record), "live"
+        if os.path.exists(record):  # resume: answers already recorded today are reused, not requested again
+            transport.answers.update(model_eval.Replay(record).answers)
+        print("Calling %s for %d requests (%d already recorded); answers are saved to %s"
+              % (model, len(cases), len(transport.answers), record), file=sys.stderr)
     elif args.replay:
         transport, source = model_eval.Replay(args.replay), "replay"
         with open(args.replay, encoding="utf-8") as fh:

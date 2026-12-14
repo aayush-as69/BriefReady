@@ -24,7 +24,7 @@ BriefReady is built so that what it misses shows up as **Missing** or **Unclear*
 - **Sign-offs are recorded, not verified.** The person using the app records who signed off; BriefReady can't check that person's identity. The audit log's hash chain detects edits made outside the app, but it is not a cryptographic signature.
 - **Draft recovery** is not encrypted.
 - The **rate limiter** keeps its counts in memory, separately in each server process.
-- The **AI modes** are tested with fake transports (schema validation, made-up quotations, masking, refusals, fallback) and a scripted stand-in model. One live run has been recorded, with `glm-5.3-flash` through an OpenAI-compatible API ([report](model-evaluation.md)): every Confirmed quote stayed exact and verified, but the model scored below the rules engine on this synthetic corpus and confirmed some values the rules keep Unclear. No Anthropic model has been measured yet.
+- The **AI modes** are tested with fake transports (schema validation, made-up quotations, masking, refusals, fallback) and a scripted stand-in model. Two live runs have been recorded through OpenAI-compatible APIs, `glm-5.3-flash` ([report](model-evaluation.md)) and `openai/gpt-oss-120b` ([report](model-evaluation-gpt-oss-120b.md)). In both, every Confirmed quote stayed exact and verified, but each model scored below the rules engine on this synthetic corpus and confirmed some values the rules keep Unclear. No Anthropic model has been measured yet.
 
 ## Browser support
 

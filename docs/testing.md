@@ -73,6 +73,13 @@ cd /tmp && npm i jsdom axe-core && cd - && NODE_PATH=/tmp/node_modules python -m
 - Median latency 3.1 s per request, slowest 9.1 s. 53,831 tokens in and 13,950 out. BharatCode is flat-rate, so no cost per run.
 - Rules-only stays the default.
 
+A second run the same day used `openai/gpt-oss-120b` on Groq's free tier
+([report](model-evaluation-gpt-oss-120b.md)): model + rules 544/589 (92.4%), model alone 526/589 (89.3%), 229 of 229
+confirmed items exact and verified, 3 of 251 proposals dropped and 44 demoted. Its latency figures include waits for the
+free tier's rate limit, so they do not measure the model's speed. Two fixes came out of this run: BriefReady now sends its
+own User-Agent (Groq's gateway refused Python's default with a 403), and the eval script retries rate-limited calls and
+resumes from answers already recorded that day.
+
 ## Results recorded for the Round 3 features
 
 - `python -m pytest` with jsdom, axe-core, Playwright 1.63 + Chromium and `pdftotext`: **452 passed, 0 failed**

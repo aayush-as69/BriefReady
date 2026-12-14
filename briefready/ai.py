@@ -23,7 +23,7 @@ import time
 import urllib.error
 import urllib.request
 
-from . import taxonomy
+from . import __version__, taxonomy
 from .diagnostics import ai_timeout
 from .preprocess import map_masked_range, mask_sensitive
 
@@ -135,6 +135,8 @@ def build_payload(masked_text, purpose="suggest"):
 
 
 def _post_json(url, body, headers):
+    # Some API gateways (Cloudflare in front of Groq, for one) refuse urllib's default "Python-urllib" agent with a 403.
+    headers = dict(headers, **{"user-agent": "BriefReady/%s" % __version__})
     req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), method="POST", headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=ai_timeout()) as resp:
